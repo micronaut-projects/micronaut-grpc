@@ -11,6 +11,9 @@ ext {
 // end::variables[]
 
 dependencies {
+    runtimeOnly(libs.guava) {
+        because("Maven consumers don't inherit the published dependency constraint; grpc-java brings in a Guava version affected by GHSA-xxph-c9ww-hj94")
+    }
     // For the test source set
     annotationProcessor mn.micronaut.inject.java
     annotationProcessor mn.micronaut.inject.groovy
@@ -26,6 +29,9 @@ dependencies {
     api libs.managed.grpc.stub
     api libs.managed.grpc.protobuf
     api projects.micronautGrpcAnnotation
+    // api: consumers need ProtobufMessageFactory on the compile classpath for the processor to generate factories
+    api projects.micronautProtobuffSupport
+    implementation libs.managed.grpc.inprocess
 
     implementation(libs.gson) {
         because("Vulnerability in 2.11.0")
@@ -35,6 +41,8 @@ dependencies {
     testCompileOnly libs.managed.protobuf.java
     // https://mvnrepository.com/artifact/org.codehaus.groovy/groovy-json
 
+    testAnnotationProcessor mn.micronaut.inject.java
+    testAnnotationProcessor projects.micronautProtobuffProcessor
     testImplementation libs.managed.grpc.services
     testImplementation mn.micronaut.discovery.core
     testImplementation mnReactor.micronaut.reactor.http.client

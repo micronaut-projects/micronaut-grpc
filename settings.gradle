@@ -6,7 +6,7 @@ pluginManagement {
 }
 
 plugins {
-    id 'io.micronaut.build.shared.settings' version '8.1.4'
+    id 'io.micronaut.build.shared.settings' version '8.2.4'
 }
 
 enableFeaturePreview 'TYPESAFE_PROJECT_ACCESSORS'
@@ -16,10 +16,14 @@ rootProject.name = 'grpc-parent'
 include 'grpc-bom'
 include 'grpc-annotation'
 include 'grpc-client-runtime'
+include 'grpc-client-processor'
 include 'grpc-server-runtime'
 include 'grpc-inprocess'
+include 'grpc-server-security'
+include 'grpc-server-security-jwt'
 include 'grpc-runtime'
 include 'protobuff-support'
+include 'protobuff-processor'
 include 'protobuff-json-support'
 
 // documentation samples
