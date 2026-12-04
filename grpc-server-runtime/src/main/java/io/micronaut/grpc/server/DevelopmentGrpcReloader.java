@@ -78,8 +78,9 @@ import java.util.concurrent.ExecutorService;
  * {@link ServerServiceDefinition} registered or removed makes the services of the context, as they are now, the ones
  * served. A class of one of these beans changed in place recreates the bean, then makes the services of the context
  * the ones served; a class change in place that retires a classloader recreates them all. The server builder and the
- * embedded server receive these beans, so they are recreated with them, and the embedded server is created and
- * started again on the kept server. The services replaced keep serving until then, and the calls in flight on them
+ * embedded server receive these beans, so they are recreated with them: the embedded server is stopped first, which
+ * leaves the kept server serving, because the context does not destroy a running one, and it is created and started
+ * again on the kept server. The services replaced keep serving until then, and the calls in flight on them
  * finish on them, or are closed with those of the generation when it stops.</p>
  *
  * <p>A change of configuration under {@value GrpcServerConfiguration#PREFIX} restarts the application while the server
@@ -319,6 +320,14 @@ final class DevelopmentGrpcReloader {
         replacingInPlace = true;
         try {
             if (beanContext instanceof WatchableBeanContext context) {
+                if (adopted) {
+                    // the context refuses to destroy a running embedded server with the beans it received, since that
+                    // would stop the application: stopped first, it leaves the kept server serving the generation, and
+                    // it is created and started again below
+                    for (BeanRegistration<GrpcEmbeddedServer> registration : beanContext.getActiveBeanRegistrations(GrpcEmbeddedServer.class)) {
+                        registration.bean().stop();
+                    }
+                }
                 for (Object bean : beans) {
                     // false for a bean destroyed with one recreated before it: the context creates it again on request
                     context.recreate(bean);
