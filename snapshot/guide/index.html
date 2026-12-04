@@ -24,7 +24,7 @@
         }
     </script>
     <style type="text/css">
-        
+        .lang-java { display: block }; .lang-python { display: block }; .lang-kotlin { display: block }; .lang-groovy { display: block }; .lang-scala { display: block }; 
     </style>
 </head>
 
@@ -54,23 +54,17 @@
                                 
                                 <div class="toc-item" style="margin-left:0"><a href="#server"><strong>4</strong><span>gRPC Server</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#serverSecurity"><strong>5</strong><span>gRPC Server Security</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#client"><strong>5</strong><span>gRPC Clients</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#client"><strong>6</strong><span>gRPC Clients</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#serviceDiscovery"><strong>6</strong><span>Service Discovery</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#serviceDiscovery"><strong>7</strong><span>Service Discovery</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#tracing"><strong>7</strong><span>Distributed Tracing</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#tracing"><strong>8</strong><span>Distributed Tracing</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#protocolBuffers"><strong>8</strong><span>Protocol Buffers Support</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#protocolBuffers"><strong>9</strong><span>Protocol Buffers Support</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#protocolBuffersJsonSupport"><strong>9</strong><span>Protocol Buffers Json Support (Experimental)</span></a></div>
                                 
-                                <div class="toc-item" style="margin-left:0"><a href="#protocolBuffersJsonSupport"><strong>10</strong><span>Protocol Buffers Json Support (Experimental)</span></a></div>
-                                
-                                <div class="toc-item" style="margin-left:0"><a href="#restTranscoding"><strong>11</strong><span>REST Transcoding (Experimental)</span></a></div>
-                                
-                                <div class="toc-item" style="margin-left:0"><a href="#grpcWeb"><strong>12</strong><span>gRPC-Web</span></a></div>
-                                
-                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>13</strong><span>Repository</span></a></div>
+                                <div class="toc-item" style="margin-left:0"><a href="#repository"><strong>10</strong><span>Repository</span></a></div>
                                 
                             </div>
                         </div>
@@ -109,23 +103,17 @@
         
         <div class="toc-item" style="margin-left:0px" id="toc-item-server"><a href="#server"><strong>4</strong><span>gRPC Server</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-serverSecurity"><a href="#serverSecurity"><strong>5</strong><span>gRPC Server Security</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-client"><a href="#client"><strong>5</strong><span>gRPC Clients</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-client"><a href="#client"><strong>6</strong><span>gRPC Clients</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-serviceDiscovery"><a href="#serviceDiscovery"><strong>6</strong><span>Service Discovery</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-serviceDiscovery"><a href="#serviceDiscovery"><strong>7</strong><span>Service Discovery</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-tracing"><a href="#tracing"><strong>7</strong><span>Distributed Tracing</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-tracing"><a href="#tracing"><strong>8</strong><span>Distributed Tracing</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-protocolBuffers"><a href="#protocolBuffers"><strong>8</strong><span>Protocol Buffers Support</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-protocolBuffers"><a href="#protocolBuffers"><strong>9</strong><span>Protocol Buffers Support</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-protocolBuffersJsonSupport"><a href="#protocolBuffersJsonSupport"><strong>9</strong><span>Protocol Buffers Json Support (Experimental)</span></a></div>
         
-        <div class="toc-item" style="margin-left:0px" id="toc-item-protocolBuffersJsonSupport"><a href="#protocolBuffersJsonSupport"><strong>10</strong><span>Protocol Buffers Json Support (Experimental)</span></a></div>
-        
-        <div class="toc-item" style="margin-left:0px" id="toc-item-restTranscoding"><a href="#restTranscoding"><strong>11</strong><span>REST Transcoding (Experimental)</span></a></div>
-        
-        <div class="toc-item" style="margin-left:0px" id="toc-item-grpcWeb"><a href="#grpcWeb"><strong>12</strong><span>gRPC-Web</span></a></div>
-        
-        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>13</strong><span>Repository</span></a></div>
+        <div class="toc-item" style="margin-left:0px" id="toc-item-repository"><a href="#repository"><strong>10</strong><span>Repository</span></a></div>
         
         </div>
     </div>
@@ -135,13 +123,13 @@
         <h1>Micronaut gRPC</h1>
         <p></p>
         <p>Integration between Micronaut and gRPC</p>
-        <p><strong>Version:</strong> 5.2.1-SNAPSHOT </p>
+        <p><strong>Version:</strong> 5.3.0-SNAPSHOT </p>
     </div>
     
 <h1 id="introduction"><a class="anchor" href="#introduction"></a>1 Introduction</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/introduction.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/introduction.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -173,7 +161,7 @@
 <h1 id="releaseHistory"><a class="anchor" href="#releaseHistory"></a>2 Release History</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/releaseHistory.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/releaseHistory.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -189,7 +177,7 @@
 <h1 id="gettingStarted"><a class="anchor" href="#gettingStarted"></a>3 Getting Started</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/gettingStarted.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/gettingStarted.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -244,81 +232,49 @@ cd demo</code></pre>
 <pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">$ mn create-app helloworld</code></pre>
 </div>
 </div>
-<div class="admonitionblock tip">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-tip" title="Tip"></i>
-</td>
-<td class="content">
-Add <code>--lang kotlin</code> or <code>--lang groovy</code> to create a Kotlin or Groovy application and <code>--build maven</code> to use Maven instead of Gradle.
-</td>
-</tr>
-</table>
-</div>
 <div class="paragraph">
-<p>Then follow the below steps depending on the build system and language chosen. The Gradle examples are shown for both the Groovy DSL (<code>build.gradle</code>) and the Kotlin DSL (<code>build.gradle.kts</code>).</p>
+<p>Then follow the below steps depending on the build system chosen.</p>
 </div>
 <div class="sect2">
 <h3 id="_configuring_gradle">Configuring Gradle</h3>
 <div class="paragraph">
-<p>The <code>com.google.protobuf</code> plugin registers the generated sources with the corresponding source sets, so no additional <code>sourceSets</code> configuration is required.</p>
+<p>To configure Gradle, first apply the <code>com.google.protobuf</code> plugin:</p>
 </div>
-<div class="sect3">
-<h4 id="_java_and_groovy_projects">Java and Groovy Projects</h4>
-<div class="paragraph">
-<p>For Java or Groovy projects, add the <code>com.google.protobuf</code> plugin to your existing <code>plugins</code> block:</p>
-</div>
-<div class="listingblock multi-language-sample">
+<div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-groovy hljs" data-lang="gradle-groovy">plugins {
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">plugins {
     ...
-    id 'com.google.protobuf' version '0.10.1'
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-kotlin hljs" data-lang="gradle-kotlin">plugins {
-    ...
-    id("com.google.protobuf") version "0.10.1"
+    alias(libs.plugins.protobuf)
 }</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>Then configure protobuf source generation:</p>
+<p>Then configure the gRPC and protobuf plugins:</p>
 </div>
-<div class="listingblock multi-language-sample">
+<div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-groovy hljs" data-lang="gradle-groovy">def grpcVersion = '1.84.2'
-def protobufVersion = '4.36.2'
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">ext {
+    grpcVersion = libs.versions.managed.grpc.asProvider().get()
+    protobufVersion = libs.versions.managed.protobuf.asProvider().get()
+}
 
+
+sourceSets {
+    main {
+        java {
+            srcDirs 'build/generated/source/proto/main/grpc'
+            srcDirs 'build/generated/source/proto/main/java'
+        }
+    }
+}
 protobuf {
     protoc { artifact = "com.google.protobuf:protoc:$protobufVersion" }
     plugins {
         grpc { artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion" }
     }
     generateProtoTasks {
-        all()*.plugins { grpc {} }
-    }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-kotlin hljs" data-lang="gradle-kotlin">val grpcVersion = "1.84.2"
-val protobufVersion = "4.36.2"
-
-protobuf {
-    protoc { artifact = "com.google.protobuf:protoc:$protobufVersion" }
-    plugins {
-        create("grpc") { artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion" }
-    }
-    generateProtoTasks {
-        all().configureEach {
-            plugins {
-                create("grpc")
-            }
+        all()*.plugins {
+            grpc {}
         }
     }
 }</code></pre>
@@ -331,176 +287,103 @@ protobuf {
 <i class="fa icon-note" title="Note"></i>
 </td>
 <td class="content">
-If you are using JDK 9 or above, provide the following compiler option to the gRPC plugin to skip <code>javax.annotation.Generated</code> stubs: <code>option '@generated=omit'</code> (added in <a href="https://github.com/grpc/grpc-java/releases/tag/v1.64.0">gRPC Java v1.64.0</a>). See <a href="https://github.com/grpc/grpc-java/issues/9179">issue 9179</a> for background.
+If you are using JDK9 or above, in order to avoid issues javax packages, provide the following compiler option to the grpc plugin to skip these stubs: <code>option '@generated=omit'</code> (added on <a href="https://github.com/grpc/grpc-java/releases/tag/v1.64.0">grpc-kava v1.64.0</a>) See discussion here: <a href="https://github.com/grpc/grpc-java/issues/9179">issue 9179</a>
 </td>
 </tr>
 </table>
 </div>
-<div class="listingblock multi-language-sample">
+<div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-groovy hljs" data-lang="gradle-groovy">protobuf {
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">    ...
     generateProtoTasks {
         all()*.plugins {
             grpc {
                 option '@generated=omit'
-            }
-        }
-    }
-}</code></pre>
+            } }
+    }</code></pre>
 </div>
 </div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-kotlin hljs" data-lang="gradle-kotlin">protobuf {
-    generateProtoTasks {
-        all().configureEach {
-            plugins {
-                named("grpc") {
-                    option("@generated=omit")
-                }
-            }
-        }
-    }
-}</code></pre>
-</div>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_kotlin_projects">Kotlin Projects</h4>
 <div class="paragraph">
-<p>Kotlin projects additionally generate coroutine-based stubs with <a href="https://github.com/grpc/grpc-kotlin">gRPC Kotlin</a>. Use the following Gradle configuration:</p>
+<p>Use this configuration for Kotlin projects:</p>
 </div>
-<div class="listingblock multi-language-sample">
+<div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-groovy hljs" data-lang="gradle-groovy">plugins {
-    ...
-    id 'com.google.protobuf' version '0.10.1'
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">ext {
+    grpcVersion = libs.versions.managed.grpc.asProvider().get()
+    grpcKotlinVersion = libs.versions.managed.grpc.kotlin.get()
+    protobufVersion = libs.versions.managed.protobuf.asProvider().get()
 }
 
-def grpcVersion = '1.84.2'
-def grpcKotlinVersion = '1.5.0'
-def protobufVersion = '4.36.2'
-
 dependencies {
-    ...
-    implementation("io.grpc:grpc-kotlin-stub:$grpcKotlinVersion")
-    implementation("io.grpc:grpc-services:$grpcVersion")
-    compileOnly("io.grpc:grpc-stub:$grpcVersion")
-    compileOnly("com.google.protobuf:protobuf-java:$protobufVersion")
-    compileOnly("javax.annotation:javax.annotation-api:1.3.2")
+...
+    implementation libs.managed.grpc.kotlin.stub
+    implementation libs.managed.grpc.services
+    compileOnly libs.managed.grpc.stub
+    compileOnly libs.managed.protobuf.java
+    compileOnly libs.javax.annotation.api
+}
+
+
+sourceSets {
+    main {
+        java {
+            srcDirs 'build/generated/source/proto/main/grpc'
+            srcDirs 'build/generated/source/proto/main/grpckt'
+            srcDirs 'build/generated/source/proto/main/java'
+            srcDirs 'build/generated/source/proto/main/reactor'
+        }
+    }
 }
 
 protobuf {
     protoc { artifact = "com.google.protobuf:protoc:$protobufVersion" }
     plugins {
         grpc { artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion" }
-        grpckt { artifact = "io.grpc:protoc-gen-grpc-kotlin:$grpcKotlinVersion:jdk8@jar" }
+        grpckt { artifact = "io.grpc:protoc-gen-grpc-kotlin:${grpcKotlinVersion}:jdk8@jar" }
+        reactor { artifact = "com.salesforce.servicelibs:reactor-grpc:$reactiveGrpcVersion" }
     }
     generateProtoTasks {
         all()*.plugins {
             grpc {}
             grpckt {}
-        }
-    }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-kotlin hljs" data-lang="gradle-kotlin">plugins {
-    ...
-    id("com.google.protobuf") version "0.10.1"
-}
-
-val grpcVersion = "1.84.2"
-val grpcKotlinVersion = "1.5.0"
-val protobufVersion = "4.36.2"
-
-dependencies {
-    ...
-    implementation("io.grpc:grpc-kotlin-stub:$grpcKotlinVersion")
-    implementation("io.grpc:grpc-services:$grpcVersion")
-    compileOnly("io.grpc:grpc-stub:$grpcVersion")
-    compileOnly("com.google.protobuf:protobuf-java:$protobufVersion")
-    compileOnly("javax.annotation:javax.annotation-api:1.3.2")
-}
-
-protobuf {
-    protoc { artifact = "com.google.protobuf:protoc:$protobufVersion" }
-    plugins {
-        create("grpc") { artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion" }
-        create("grpckt") { artifact = "io.grpc:protoc-gen-grpc-kotlin:$grpcKotlinVersion:jdk8@jar" }
-    }
-    generateProtoTasks {
-        all().configureEach {
-            plugins {
-                create("grpc")
-                create("grpckt")
-            }
-        }
-    }
-}</code></pre>
-</div>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_reactor_stubs">Reactor Stubs</h4>
-<div class="paragraph">
-<p>If you want to generate Reactor-based stubs with <a href="https://github.com/salesforce/reactive-grpc">reactive-grpc</a>, add the generator plugin and stub dependency alongside the standard gRPC code generation:</p>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-groovy hljs" data-lang="gradle-groovy">def reactiveGrpcVersion = '1.2.4'
-
-dependencies {
-    ...
-    implementation("com.salesforce.servicelibs:reactor-grpc-stub:$reactiveGrpcVersion")
-    implementation("io.projectreactor:reactor-core")
-}
-
-protobuf {
-    plugins {
-        ...
-        reactor { artifact = "com.salesforce.servicelibs:reactor-grpc:$reactiveGrpcVersion" }
-    }
-    generateProtoTasks {
-        all()*.plugins {
-            ...
             reactor {}
         }
     }
 }</code></pre>
 </div>
 </div>
-<div class="listingblock multi-language-sample">
+<div class="paragraph">
+<p>If you want to generate Reactor-based stubs with <a href="https://github.com/salesforce/reactive-grpc">reactive-grpc</a>, add the generator plugin and stub dependency alongside the standard gRPC code generation:</p>
+</div>
+<div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-gradle-kotlin hljs" data-lang="gradle-kotlin">val reactiveGrpcVersion = "1.2.4"
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">ext {
+    reactiveGrpcVersion = libs.versions.reactive.grpc.get()
+}
 
 dependencies {
-    ...
-    implementation("com.salesforce.servicelibs:reactor-grpc-stub:$reactiveGrpcVersion")
-    implementation("io.projectreactor:reactor-core")
+...
+    implementation platform(libs.micronaut.reactor)
+    implementation libs.reactive.grpc.stub
+    implementation "io.projectreactor:reactor-core"
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs 'build/generated/source/proto/main/reactor'
+        }
+    }
 }
 
 protobuf {
-    plugins {
-        ...
-        create("reactor") { artifact = "com.salesforce.servicelibs:reactor-grpc:$reactiveGrpcVersion" }
-    }
-    generateProtoTasks {
-        all().configureEach {
-            plugins {
-                ...
-                create("reactor")
-            }
-        }
-    }
+...
+        reactor { artifact = "com.salesforce.servicelibs:reactor-grpc:$reactiveGrpcVersion" }
+...
+            reactor {}
 }</code></pre>
 </div>
 </div>
-</div>
-<div class="sect3">
-<h4 id="_dependencies">Dependencies</h4>
 <div class="paragraph">
 <p>Finally, add the following dependencies to your build:</p>
 </div>
@@ -583,51 +466,17 @@ If you wish to use gRPC standalone without the Micronaut HTTP server you should 
 </div>
 </div>
 <div class="paragraph">
-<p>To generate the Java (and, for Kotlin projects, Kotlin) sources from protobuf definitions in <code>src/main/proto</code>.</p>
-</div>
-<div class="paragraph">
-<p>The generated sources are the service stubs, not the server implementation. Before starting the application, create a bean that extends the generated <code>*ImplBase</code> type (or <code>*CoroutineImplBase</code> for Kotlin) as shown in the next section.</p>
-</div>
+<p>To generate the Java sources from protobuf definitions in <code>src/main/proto</code>.</p>
 </div>
 </div>
 <div class="sect2">
 <h3 id="_configuring_maven">Configuring Maven</h3>
 <div class="paragraph">
-<p>For Maven create a Maven project first:</p>
+<p>For Maven create a maven project first:</p>
 </div>
 <div class="listingblock">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">$ mn create-app helloworld --build maven</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Add <code>--lang kotlin</code> or <code>--lang groovy</code> for a Kotlin or Groovy project.</p>
-</div>
-<div class="sect3">
-<h4 id="_java_and_groovy_projects_2">Java and Groovy Projects</h4>
-<div class="paragraph">
-<p>Define the gRPC and Protobuf versions in the <code>properties</code> section of your <code>pom.xml</code>:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;properties&gt;
-    &lt;grpc.version&gt;1.84.2&lt;/grpc.version&gt;
-    &lt;protobuf.version&gt;4.36.2&lt;/protobuf.version&gt;
-&lt;/properties&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Add the <code>os-maven-plugin</code> build extension, which detects the classifier of the <code>protoc</code> executable for the current platform:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;extensions&gt;
-    &lt;extension&gt;
-        &lt;groupId&gt;kr.motd.maven&lt;/groupId&gt;
-        &lt;artifactId&gt;os-maven-plugin&lt;/artifactId&gt;
-        &lt;version&gt;1.7.1&lt;/version&gt;
-    &lt;/extension&gt;
-&lt;/extensions&gt;</code></pre>
+<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">$ mn create-app helloworld --build</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -640,171 +489,27 @@ If you wish to use gRPC standalone without the Micronaut HTTP server you should 
     &lt;artifactId&gt;protobuf-maven-plugin&lt;/artifactId&gt;
     &lt;version&gt;0.6.1&lt;/version&gt;
     &lt;configuration&gt;
-        &lt;protocArtifact&gt;com.google.protobuf:protoc:${protobuf.version}:exe:${os.detected.classifier}&lt;/protocArtifact&gt;
+        &lt;protocArtifact&gt;com.google.protobuf:protoc:${protoc.version}:exe:${os.detected.classifier}&lt;/protocArtifact&gt;
         &lt;pluginId&gt;grpc-java&lt;/pluginId&gt;
         &lt;pluginArtifact&gt;io.grpc:protoc-gen-grpc-java:${grpc.version}:exe:${os.detected.classifier}&lt;/pluginArtifact&gt;
     &lt;/configuration&gt;
-    &lt;executions&gt;
-        &lt;execution&gt;
-            &lt;goals&gt;
-                &lt;goal&gt;compile&lt;/goal&gt;
-                &lt;goal&gt;compile-custom&lt;/goal&gt;
-            &lt;/goals&gt;
-        &lt;/execution&gt;
-    &lt;/executions&gt;
-&lt;/plugin&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The generated code requires the following dependencies, in addition to the Micronaut gRPC dependencies listed above:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
-    &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;grpc-protobuf&lt;/artifactId&gt;
-    &lt;version&gt;${grpc.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;grpc-stub&lt;/artifactId&gt;
-    &lt;version&gt;${grpc.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;com.google.protobuf&lt;/groupId&gt;
-    &lt;artifactId&gt;protobuf-java&lt;/artifactId&gt;
-    &lt;version&gt;${protobuf.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;javax.annotation&lt;/groupId&gt;
-    &lt;artifactId&gt;javax.annotation-api&lt;/artifactId&gt;
-    &lt;version&gt;1.3.2&lt;/version&gt;
-    &lt;scope&gt;provided&lt;/scope&gt;
-&lt;/dependency&gt;</code></pre>
-</div>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_kotlin_projects_2">Kotlin Projects</h4>
-<div class="paragraph">
-<p>Kotlin projects additionally generate coroutine-based stubs with <a href="https://github.com/grpc/grpc-kotlin">gRPC Kotlin</a>. Define the versions in the <code>properties</code> section of your <code>pom.xml</code>:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;properties&gt;
-    &lt;grpc.version&gt;1.84.2&lt;/grpc.version&gt;
-    &lt;grpc.kotlin.version&gt;1.5.0&lt;/grpc.kotlin.version&gt;
-    &lt;protobuf.version&gt;4.36.2&lt;/protobuf.version&gt;
-&lt;/properties&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Add the <code>os-maven-plugin</code> build extension:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;extensions&gt;
-    &lt;extension&gt;
-        &lt;groupId&gt;kr.motd.maven&lt;/groupId&gt;
-        &lt;artifactId&gt;os-maven-plugin&lt;/artifactId&gt;
-        &lt;version&gt;1.7.1&lt;/version&gt;
-    &lt;/extension&gt;
-&lt;/extensions&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Configure the Protobuf plugin to run both the gRPC Java and the gRPC Kotlin generators:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;plugin&gt;
-    &lt;groupId&gt;org.xolstice.maven.plugins&lt;/groupId&gt;
-    &lt;artifactId&gt;protobuf-maven-plugin&lt;/artifactId&gt;
-    &lt;version&gt;0.6.1&lt;/version&gt;
-    &lt;configuration&gt;
-        &lt;protocArtifact&gt;com.google.protobuf:protoc:${protobuf.version}:exe:${os.detected.classifier}&lt;/protocArtifact&gt;
-        &lt;pluginId&gt;grpc-java&lt;/pluginId&gt;
-        &lt;pluginArtifact&gt;io.grpc:protoc-gen-grpc-java:${grpc.version}:exe:${os.detected.classifier}&lt;/pluginArtifact&gt;
-        &lt;protocPlugins&gt;
-            &lt;protocPlugin&gt;
-                &lt;id&gt;grpc-kotlin&lt;/id&gt;
-                &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-                &lt;artifactId&gt;protoc-gen-grpc-kotlin&lt;/artifactId&gt;
-                &lt;version&gt;${grpc.kotlin.version}&lt;/version&gt;
-                &lt;classifier&gt;jdk8&lt;/classifier&gt;
-                &lt;mainClass&gt;io.grpc.kotlin.generator.GeneratorRunner&lt;/mainClass&gt;
-            &lt;/protocPlugin&gt;
-        &lt;/protocPlugins&gt;
-    &lt;/configuration&gt;
-    &lt;executions&gt;
-        &lt;execution&gt;
-            &lt;goals&gt;
-                &lt;goal&gt;compile&lt;/goal&gt;
-                &lt;goal&gt;compile-custom&lt;/goal&gt;
-            &lt;/goals&gt;
-        &lt;/execution&gt;
-    &lt;/executions&gt;
-&lt;/plugin&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>Add the generated sources to the <code>compile</code> execution of the <code>kotlin-maven-plugin</code> (the <code>kotlin.version</code> property is defined by the Micronaut parent POM):</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;plugin&gt;
-    &lt;groupId&gt;org.jetbrains.kotlin&lt;/groupId&gt;
-    &lt;artifactId&gt;kotlin-maven-plugin&lt;/artifactId&gt;
-    &lt;version&gt;${kotlin.version}&lt;/version&gt;
     &lt;executions&gt;
         &lt;execution&gt;
             &lt;id&gt;compile&lt;/id&gt;
             &lt;goals&gt;
                 &lt;goal&gt;compile&lt;/goal&gt;
+                &lt;goal&gt;compile-custom&lt;/goal&gt;
             &lt;/goals&gt;
-            &lt;configuration&gt;
-                &lt;sourceDirs&gt;
-                    &lt;sourceDir&gt;${project.basedir}/src/main/kotlin&lt;/sourceDir&gt;
-                    &lt;sourceDir&gt;${project.build.directory}/generated-sources/protobuf/java&lt;/sourceDir&gt;
-                    &lt;sourceDir&gt;${project.build.directory}/generated-sources/protobuf/grpc-java&lt;/sourceDir&gt;
-                &lt;/sourceDirs&gt;
-            &lt;/configuration&gt;
+        &lt;/execution&gt;
+        &lt;execution&gt;
+            &lt;id&gt;test-compile&lt;/id&gt;
+            &lt;goals&gt;
+                &lt;goal&gt;test-compile&lt;/goal&gt;
+                &lt;goal&gt;test-compile-custom&lt;/goal&gt;
+            &lt;/goals&gt;
         &lt;/execution&gt;
     &lt;/executions&gt;
 &lt;/plugin&gt;</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The generated code requires the following dependencies, in addition to the Micronaut gRPC dependencies listed above:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="xml">&lt;dependency&gt;
-    &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;grpc-kotlin-stub&lt;/artifactId&gt;
-    &lt;version&gt;${grpc.kotlin.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;grpc-protobuf&lt;/artifactId&gt;
-    &lt;version&gt;${grpc.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;io.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;grpc-stub&lt;/artifactId&gt;
-    &lt;version&gt;${grpc.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;com.google.protobuf&lt;/groupId&gt;
-    &lt;artifactId&gt;protobuf-java&lt;/artifactId&gt;
-    &lt;version&gt;${protobuf.version}&lt;/version&gt;
-&lt;/dependency&gt;
-&lt;dependency&gt;
-    &lt;groupId&gt;javax.annotation&lt;/groupId&gt;
-    &lt;artifactId&gt;javax.annotation-api&lt;/artifactId&gt;
-    &lt;version&gt;1.3.2&lt;/version&gt;
-    &lt;scope&gt;provided&lt;/scope&gt;
-&lt;/dependency&gt;</code></pre>
 </div>
 </div>
 <div class="paragraph">
@@ -816,8 +521,7 @@ If you wish to use gRPC standalone without the Micronaut HTTP server you should 
 </div>
 </div>
 <div class="paragraph">
-<p>To generate the Java (and, for Kotlin projects, Kotlin) sources from protobuf definitions in <code>src/main/proto</code>.</p>
-</div>
+<p>To generate the Java sources from protobuf definitions in <code>src/main/proto</code>.</p>
 </div>
 </div>
 <div class="sect2">
@@ -884,7 +588,7 @@ With the Micronaut 1.1 or above CLI you can generate a service with <code>mn cre
 <h1 id="server"><a class="anchor" href="#server"></a>4 gRPC Server</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/server.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/server.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -1211,105 +915,6 @@ private-key = "classpath:my.key"</code></pre>
 </tr>
 </table>
 </div>
-<div class="sect3">
-<h4 id="_mutual_tls">Mutual TLS</h4>
-<div class="paragraph">
-<p>To require clients to present a certificate, add the CA certificates that sign client certificates and set <code>client-auth</code>:</p>
-</div>
-<div class="openblock">
-<div class="title">Requiring client certificates</div>
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.server.ssl.cert-chain=classpath:server.crt
-grpc.server.ssl.private-key=classpath:server.key
-grpc.server.ssl.trust-certificates=classpath:ca.crt
-grpc.server.ssl.client-auth=require</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    server:
-        ssl:
-            cert-chain: 'classpath:server.crt'
-            private-key: 'classpath:server.key'
-            trust-certificates: 'classpath:ca.crt' # <b class="conum">(1)</b>
-            client-auth: require # <b class="conum">(2)</b></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.server.ssl]
-cert-chain = "classpath:server.crt"
-private-key = "classpath:server.key"
-trust-certificates = "classpath:ca.crt"
-client-auth = "require"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  server {
-    ssl {
-      certChain = "classpath:server.crt"
-      privateKey = "classpath:server.key"
-      trustCertificates = "classpath:ca.crt"
-      clientAuth = "require"
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    server {
-      ssl {
-        cert-chain = "classpath:server.crt"
-        private-key = "classpath:server.key"
-        trust-certificates = "classpath:ca.crt"
-        client-auth = "require"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "server": {
-      "ssl": {
-        "cert-chain": "classpath:server.crt",
-        "private-key": "classpath:server.key",
-        "trust-certificates": "classpath:ca.crt",
-        "client-auth": "require"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>PEM-encoded CA certificates used to verify client certificates. Without it, the JVM&#8217;s default trust store is used.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td><code>none</code> (the default), <code>optional</code> or <code>require</code>.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p><code>trust-certificates</code> and <code>client-auth</code> need <code>cert-chain</code> and <code>private-key</code> to be configured.</p>
-</div>
 <div class="paragraph">
 <p>By default, the gRPC server will be enabled. To disable the gRPC server, set <code>grpc.server.enabled</code> to false.</p>
 </div>
@@ -1454,7 +1059,6 @@ class ServerBuilderListener implements BeanCreatedEventListener&lt;ServerBuilder
 </div>
 </div>
 </div>
-</div>
 <div class="sect2">
 <h3 id="_auto_injected_types">Auto Injected Types</h3>
 <div class="paragraph">
@@ -1476,66 +1080,6 @@ class ServerBuilderListener implements BeanCreatedEventListener&lt;ServerBuilder
 <div class="paragraph">
 <p>In addition, by default the server will be setup to use Micronaut&#8217;s I/O executor service.
 Set <code>grpc.server.executor</code> to the name of an <code>Executor</code> bean to override that default from configuration.</p>
-</div>
-<div class="paragraph">
-<p>To run service methods on virtual threads, use Micronaut&#8217;s <code>blocking</code> executor, which uses virtual threads when the JVM supports them:</p>
-</div>
-<div class="openblock">
-<div class="title">Running gRPC service methods on virtual threads</div>
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.server.executor=blocking</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    server:
-        executor: blocking</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.server]
-executor = "blocking"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  server {
-    executor = "blocking"
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    server {
-      executor = "blocking"
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "server": {
-      "executor": "blocking"
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>Virtual threads suit blocking stubs and service methods that call databases or other services synchronously. Kotlin coroutine and Reactor services don&#8217;t need them.</p>
 </div>
 <div class="sect3">
 <h4 id="_server_interceptor_ordering">Server Interceptor Ordering</h4>
@@ -1771,38 +1315,6 @@ and then the order will be reversed when sending the response message.</p>
 </div>
 </div>
 <div class="sect2">
-<h3 id="_context_propagation">Context Propagation</h3>
-<div class="paragraph">
-<p>gRPC delivers each event of a call (messages, half-close, cancellation) as a separate task on the server executor, possibly on a different thread. A unary service method runs when the client half-closes the call, so a Micronaut <code>PropagatedContext</code> that a server interceptor makes current while it starts the call would otherwise be gone by the time the method runs.</p>
-</div>
-<div class="paragraph">
-<p>Micronaut registers an interceptor that runs last, closest to the service, and makes that context current again for every later event of the call. A server interceptor can therefore add context elements, for example an authenticated user or MDC entries, and the service method sees them:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Singleton
-public class TenantInterceptor implements ServerInterceptor {
-    private static final Metadata.Key&lt;String&gt; TENANT = Metadata.Key.of("x-tenant", Metadata.ASCII_STRING_MARSHALLER);
-
-    @Override
-    public &lt;ReqT, RespT&gt; ServerCall.Listener&lt;ReqT&gt; interceptCall(ServerCall&lt;ReqT, RespT&gt; call,
-                                                                 Metadata headers,
-                                                                 ServerCallHandler&lt;ReqT, RespT&gt; next) {
-        return PropagatedContext.getOrEmpty()
-            .plus(new Tenant(headers.get(TENANT))) // your own PropagatedContextElement
-            .propagate(() -&gt; next.startCall(call, headers));
-    }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>This covers interceptors registered as beans. Interceptors applied to a single service with <code>ServerInterceptors.intercept(..)</code> run inside Micronaut&#8217;s interceptor, so a context they make current is not carried to later events. The captured context is only a fallback: if an interceptor makes a context current around a later event, for example around one message, that context takes precedence.</p>
-</div>
-<div class="paragraph">
-<p>To turn this off, set <code>grpc.server.context-propagation.enabled</code> to <code>false</code>.</p>
-</div>
-</div>
-<div class="sect2">
 <h3 id="_health_checks">Health checks</h3>
 <div class="sect3">
 <h4 id="_grpc_health_checks">gRPC Health checks</h4>
@@ -1927,96 +1439,6 @@ class HealthService {
 <div class="paragraph">
 <p>If you wish to disable the Micronaut gRPC server health check while still using the management dependency you can set the property <code>grpc.server.health.enabled</code> to <code>false</code> in your application configuration.</p>
 </div>
-</div>
-</div>
-<div class="sect2">
-<h3 id="_server_reflection">Server Reflection</h3>
-<div class="paragraph">
-<p>The <a href="https://github.com/grpc/grpc/blob/master/doc/server-reflection.md">gRPC server reflection</a> service lets tools such as <a href="https://github.com/fullstorydev/grpcurl">grpcurl</a>, Postman and grpcui discover the services, methods and message types exposed by the server without a copy of the <code>.proto</code> files.</p>
-</div>
-<div class="paragraph">
-<p>Reflection exposes your whole API surface, so it is disabled by default. To enable it, add the gRPC services dependency (<code>io.grpc:grpc-services</code>) and set <code>grpc.server.reflection.enabled</code> to <code>true</code>:</p>
-</div>
-<div class="openblock">
-<div class="title">Enabling server reflection</div>
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.server.reflection.enabled=true</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    server:
-        reflection:
-            enabled: true</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.server.reflection]
-enabled = true</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  server {
-    reflection {
-      enabled = true
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    server {
-      reflection {
-        enabled = true
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "server": {
-      "reflection": {
-        "enabled": true
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>Micronaut registers the <code>grpc.reflection.v1.ServerReflection</code> service. It lists the services generated by <code>protoc</code> (whose descriptors carry the <code>.proto</code> schema), plus the health service when gRPC health checks are enabled. A service you build by hand as a <code>ServerServiceDefinition</code> without a schema descriptor still accepts calls but doesn&#8217;t appear in reflection results. You can then list the services with:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-bash hljs" data-lang="bash">grpcurl -plaintext localhost:50051 list</code></pre>
-</div>
-</div>
-<div class="admonitionblock tip">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-tip" title="Tip"></i>
-</td>
-<td class="content">
-Consider enabling reflection only in development, for example in <code>application-dev.yml</code>.
-</td>
-</tr>
-</table>
 </div>
 </div>
 <div class="sect2">
@@ -2250,385 +1672,17 @@ class GreetingEndpointTest extends Specification {
 </div>
 </div>
 
-<h1 id="serverSecurity"><a class="anchor" href="#serverSecurity"></a>5 gRPC Server Security</h1>
+<h1 id="client"><a class="anchor" href="#client"></a>5 gRPC Clients</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/serverSecurity.adoc"'>
-        <i class='fa fa-pencil-square-o'></i> Improve this doc
-    </button>
-</div>
-
-
-<div class="sect2">
-<h3 id="_grpc_server_security">gRPC Server Security</h3>
-<div class="paragraph">
-<p>Micronaut gRPC can integrate with Micronaut Security on the server side through <code>io.grpc.ServerInterceptor</code> beans.</p>
-</div>
-<div class="paragraph">
-<p>For JWT-based authentication, add both dependencies:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p><code>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.grpc:micronaut-grpc-server-security-jwt")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
-    &lt;groupId&gt;io.micronaut.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;micronaut-grpc-server-security-jwt&lt;/artifactId&gt;
-&lt;/dependency&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-runtime = [
-    <span class="hljs-string">"io.micronaut.grpc:micronaut-grpc-server-security-jwt"</span>,
-]</code></pre>
-</div>
-</div>
-</code></p>
-</li>
-<li>
-<p><code>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.security:micronaut-security-jwt")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
-    &lt;groupId&gt;io.micronaut.security&lt;/groupId&gt;
-    &lt;artifactId&gt;micronaut-security-jwt&lt;/artifactId&gt;
-&lt;/dependency&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-runtime = [
-    <span class="hljs-string">"io.micronaut.security:micronaut-security-jwt"</span>,
-]</code></pre>
-</div>
-</div>
-</code></p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>The JWT module reads a token from gRPC metadata, validates it with Micronaut Security token validators, and then evaluates the configured <code>grpc.server.security.intercept-method-map</code> rules against the gRPC method name.</p>
-</div>
-<div class="sect3">
-<h4 id="_jwt_metadata">JWT Metadata</h4>
-<div class="paragraph">
-<p>By default, the token is read from the <code>JWT</code> metadata key.</p>
-</div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.server.security.token.jwt.enabled=true
-grpc.server.security.token.jwt.metadata-key-name=JWT</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-  server:
-    security:
-      token:
-        jwt:
-          enabled: true
-          metadata-key-name: JWT</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.server.security.token.jwt]
-enabled = true
-metadata-key-name = "JWT"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  server {
-    security {
-      token {
-        jwt {
-          enabled = true
-          metadataKeyName = "JWT"
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    server {
-      security {
-        token {
-          jwt {
-            enabled = true
-            metadata-key-name = "JWT"
-          }
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "server": {
-      "security": {
-        "token": {
-          "jwt": {
-            "enabled": true,
-            "metadata-key-name": "JWT"
-          }
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>If you want to use an <code>Authorization</code> metadata key instead, set <code>metadata-key-name</code> accordingly. The interceptor accepts both a raw token value and a <code>Bearer &lt;token&gt;</code> value.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_authorization_rules">Authorization Rules</h4>
-<div class="paragraph">
-<p>Authorization rules for gRPC calls are configured with <code>grpc.server.security.intercept-method-map</code>. Each entry has a <code>pattern</code>, a regular expression matched against the fully qualified gRPC method name (for example <code>helloworld.Greeter/SayHello</code>), and the <code>access</code> rules required to invoke matching methods. Entries are evaluated in order and the first matching entry applies.</p>
-</div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.server.security.intercept-method-map[0].pattern=helloworld.Greeter/SayHello
-grpc.server.security.intercept-method-map[0].access[0]=isAuthenticated()
-grpc.server.security.intercept-method-map[1].pattern=helloworld.Admin/.*
-grpc.server.security.intercept-method-map[1].access[0]=ROLE_ADMIN</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-  server:
-    security:
-      intercept-method-map:
-        - pattern: helloworld.Greeter/SayHello
-          access:
-            - isAuthenticated()
-        - pattern: helloworld.Admin/.*
-          access:
-            - ROLE_ADMIN</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[[grpc.server.security.intercept-method-map]]
-pattern = "helloworld.Greeter/SayHello"
-access = ["isAuthenticated()"]
-
-[[grpc.server.security.intercept-method-map]]
-pattern = "helloworld.Admin/.*"
-access = ["ROLE_ADMIN"]</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  server {
-    security {
-      interceptMethodMap = [{
-          pattern = "helloworld.Greeter/SayHello"
-          access = ["isAuthenticated()"]
-        }, {
-          pattern = "helloworld.Admin/.*"
-          access = ["ROLE_ADMIN"]
-        }]
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    server {
-      security {
-        intercept-method-map = [{
-            pattern = "helloworld.Greeter/SayHello"
-            access = ["isAuthenticated()"]
-          }, {
-            pattern = "helloworld.Admin/.*"
-            access = ["ROLE_ADMIN"]
-          }]
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "server": {
-      "security": {
-        "intercept-method-map": [{
-            "pattern": "helloworld.Greeter/SayHello",
-            "access": ["isAuthenticated()"]
-          }, {
-            "pattern": "helloworld.Admin/.*",
-            "access": ["ROLE_ADMIN"]
-          }]
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="admonitionblock note">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-note" title="Note"></i>
-</td>
-<td class="content">
-Micronaut Security&#8217;s <code>micronaut.security.intercept-url-map</code> is not applied to gRPC calls. Its entries are Ant-style HTTP path patterns (such as <code>/**</code>), so an application exposing both HTTP and gRPC endpoints can keep its HTTP rules there and declare gRPC rules separately.
-</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>Granted roles are the roles exposed by the <code>Authentication</code> (<code>Authentication#getRoles()</code>) combined with the roles resolved from its attributes by the <code>RolesFinder</code> bean, so both JWT claims and authentications returned by a custom <code>GrpcServerAuthenticationFetcher</code> (for example <code>Authentication.build("alice", List.of("ROLE_ADMIN"))</code>) are matched against role-based rules.</p>
-</div>
-<div class="paragraph">
-<p>If a rule requires authentication and no token is provided, the server responds with <code>UNAUTHENTICATED</code>. If a token is provided but validation fails, or the authenticated principal does not satisfy the configured access rules, the server responds with <code>PERMISSION_DENIED</code>.</p>
-</div>
-<div class="paragraph">
-<p>With Micronaut Security&#8217;s default <code>micronaut.security.reject-not-found=true</code>, unmatched gRPC methods are rejected as well. Define explicit <code>intercept-method-map</code> patterns for the methods you want to secure, or set <code>reject-not-found</code> to <code>false</code> if unmatched methods should remain accessible.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_configuration_reference">Configuration Reference</h4>
-<a id="io.micronaut.grpc.server.security.GrpcServerSecurityConfiguration" href="#io.micronaut.grpc.server.security.GrpcServerSecurityConfiguration">&#128279;</a>
-<table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 1. Configuration Properties for <a href="../api/io/micronaut/grpc/server/security/GrpcServerSecurityConfiguration.html">GrpcServerSecurityConfiguration</a></caption>
-<colgroup>
-<col style="width: 25%;">
-<col style="width: 25%;">
-<col style="width: 25%;">
-<col style="width: 25%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Property</th>
-<th class="tableblock halign-left valign-top">Type</th>
-<th class="tableblock halign-left valign-top">Description</th>
-<th class="tableblock halign-left valign-top">Default value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.missing-authentication-status</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.grpc.Status$Code</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The gRPC status returned when authentication is missing.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">UNAUTHENTICATED</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.failed-authorization-status</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">io.grpc.Status$Code</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The gRPC status returned when authorization fails.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">PERMISSION_DENIED</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.intercept-method-map</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.util.List</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The gRPC authorization rules. Each entry has a {@code pattern}, a regular expression matched against the fully
- qualified gRPC method name (for example {@code helloworld.Greeter/SayHello}), and the {@code access} rules
- required to invoke matching methods. The first matching entry applies.</p>
-<p class="tableblock"> &lt;p&gt;These rules are separate from {@code micronaut.security.intercept-url-map}, which holds HTTP path patterns.&lt;/p&gt;</p></td>
-<td class="tableblock halign-left valign-top"></td>
-</tr>
-</tbody>
-</table>
-<a id="io.micronaut.grpc.server.security.jwt.GrpcServerSecurityJwtConfiguration" href="#io.micronaut.grpc.server.security.jwt.GrpcServerSecurityJwtConfiguration">&#128279;</a>
-<table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 2. Configuration Properties for <a href="../api/io/micronaut/grpc/server/security/jwt/GrpcServerSecurityJwtConfiguration.html">GrpcServerSecurityJwtConfiguration</a></caption>
-<colgroup>
-<col style="width: 25%;">
-<col style="width: 25%;">
-<col style="width: 25%;">
-<col style="width: 25%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Property</th>
-<th class="tableblock halign-left valign-top">Type</th>
-<th class="tableblock halign-left valign-top">Description</th>
-<th class="tableblock halign-left valign-top">Default value</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.token.jwt.enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
-<td class="tableblock halign-left valign-top"></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">true</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>grpc.server.security.token.jwt.metadata-key-name</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">java.lang.String</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The metadata key name that contains the JWT value.</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">JWT</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-
-<h1 id="client"><a class="anchor" href="#client"></a>6 gRPC Clients</h1>
-
-<div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/client.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/client.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
 
 
 <div class="paragraph">
-<p>By default, Micronaut for gRPC does not create client stub beans for you: you expose the stubs your application needs using a <code>@Factory</code>, as described below. Alternatively, add the <code>micronaut-grpc-client-processor</code> annotation processor and inject stubs directly (see <a href="#injectingStubs">Injecting Client Stubs</a>).</p>
+<p>Micronaut for gRPC does not create client beans automatically for you. Instead, you must expose which client stubs your application needs using a <code>@Factory</code>.</p>
 </div>
 <div class="paragraph">
 <p>You can dependency inject a <code>io.grpc.ManagedChannel</code> into the factory. Each injected <code>io.grpc.ManagedChannel</code> will automatically be shutdown when the application shuts down.</p>
@@ -2826,150 +1880,6 @@ enabled = false</code></pre>
 <p>When a client is disabled, optional or nullable <code>@GrpcChannel</code> injection points resolve to an empty value, while required injection points fail with a dependency injection error.</p>
 </div>
 <div class="paragraph">
-<p>For gRPC service-config based retry and resiliency features, you can configure <code>default-service-config</code> as a nested map. The map is bound using Micronaut&#8217;s nested/raw map binding so gRPC service config keys such as <code>methodConfig</code>, <code>retryPolicy</code>, and <code>hedgingPolicy</code> are preserved as-is.</p>
-</div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.client.plaintext=true
-grpc.client.enable-retry=true
-grpc.client.max-retry-attempts=4
-grpc.client.default-service-config.methodConfig[0].name[0].service=helloworld.Greeter
-grpc.client.default-service-config.methodConfig[0].retryPolicy.maxAttempts=4
-grpc.client.default-service-config.methodConfig[0].retryPolicy.initialBackoff=0.1s
-grpc.client.default-service-config.methodConfig[0].retryPolicy.maxBackoff=1s
-grpc.client.default-service-config.methodConfig[0].retryPolicy.backoffMultiplier=2
-grpc.client.default-service-config.methodConfig[0].retryPolicy.retryableStatusCodes[0]=UNAVAILABLE</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    client:
-        plaintext: true
-        enable-retry: true
-        max-retry-attempts: 4
-        default-service-config:
-            methodConfig:
-                -
-                    name:
-                        -
-                            service: helloworld.Greeter
-                    retryPolicy:
-                        maxAttempts: 4
-                        initialBackoff: 0.1s
-                        maxBackoff: 1s
-                        backoffMultiplier: 2
-                        retryableStatusCodes:
-                            - UNAVAILABLE</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.client]
-plaintext = true
-enable-retry = true
-max-retry-attempts = 4
-
-[[grpc.client.default-service-config.methodConfig]]
-
-[grpc.client.default-service-config.methodConfig.retryPolicy]
-maxAttempts = 4
-initialBackoff = "0.1s"
-maxBackoff = "1s"
-backoffMultiplier = 2
-retryableStatusCodes = ["UNAVAILABLE"]
-
-[[grpc.client.default-service-config.methodConfig.name]]
-service = "helloworld.Greeter"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  client {
-    plaintext = true
-    enableRetry = true
-    maxRetryAttempts = 4
-    defaultServiceConfig {
-      methodConfig = [{
-          name = [{
-              service = "helloworld.Greeter"
-            }]
-          retryPolicy {
-            maxAttempts = 4
-            initialBackoff = "0.1s"
-            maxBackoff = "1s"
-            backoffMultiplier = 2
-            retryableStatusCodes = ["UNAVAILABLE"]
-          }
-        }]
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    client {
-      plaintext = true
-      enable-retry = true
-      max-retry-attempts = 4
-      default-service-config {
-        methodConfig = [{
-            name = [{
-                service = "helloworld.Greeter"
-              }]
-            retryPolicy {
-              maxAttempts = 4
-              initialBackoff = "0.1s"
-              maxBackoff = "1s"
-              backoffMultiplier = 2
-              retryableStatusCodes = ["UNAVAILABLE"]
-            }
-          }]
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "client": {
-      "plaintext": true,
-      "enable-retry": true,
-      "max-retry-attempts": 4,
-      "default-service-config": {
-        "methodConfig": [{
-            "name": [{
-                "service": "helloworld.Greeter"
-              }],
-            "retryPolicy": {
-              "maxAttempts": 4,
-              "initialBackoff": "0.1s",
-              "maxBackoff": "1s",
-              "backoffMultiplier": 2,
-              "retryableStatusCodes": ["UNAVAILABLE"]
-            }
-          }]
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>The same structure can be defined per channel under <code>grpc.channels.&lt;name&gt;.default-service-config</code>.</p>
-</div>
-<div class="paragraph">
 <p>Alternatively if you prefer programmatic configuration you can write a <code>BeanCreatedEventListener</code> for example:</p>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3049,199 +1959,6 @@ class ManagedChannelBuilderListener implements BeanCreatedEventListener&lt;Manag
 }</code></pre>
 </div>
 </div>
-<div class="sect3">
-<h4 id="_tls_and_mutual_tls">TLS and Mutual TLS</h4>
-<div class="paragraph">
-<p>A channel can verify the server against your own CA certificates and present a client certificate to servers that require one:</p>
-</div>
-<div class="openblock">
-<div class="title">Configuring TLS for a channel</div>
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.channels.greeter.address=greeter.internal:50051
-grpc.channels.greeter.ssl.trust-certificates=classpath:ca.crt
-grpc.channels.greeter.ssl.cert-chain=classpath:client.crt
-grpc.channels.greeter.ssl.private-key=classpath:client.key</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    channels:
-        greeter:
-            address: 'greeter.internal:50051'
-            ssl:
-                trust-certificates: 'classpath:ca.crt' # <b class="conum">(1)</b>
-                cert-chain: 'classpath:client.crt' # <b class="conum">(2)</b>
-                private-key: 'classpath:client.key'</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.channels.greeter]
-address = "greeter.internal:50051"
-
-[grpc.channels.greeter.ssl]
-trust-certificates = "classpath:ca.crt"
-cert-chain = "classpath:client.crt"
-private-key = "classpath:client.key"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  channels {
-    greeter {
-      address = "greeter.internal:50051"
-      ssl {
-        trustCertificates = "classpath:ca.crt"
-        certChain = "classpath:client.crt"
-        privateKey = "classpath:client.key"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    channels {
-      greeter {
-        address = "greeter.internal:50051"
-        ssl {
-          trust-certificates = "classpath:ca.crt"
-          cert-chain = "classpath:client.crt"
-          private-key = "classpath:client.key"
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "channels": {
-      "greeter": {
-        "address": "greeter.internal:50051",
-        "ssl": {
-          "trust-certificates": "classpath:ca.crt",
-          "cert-chain": "classpath:client.crt",
-          "private-key": "classpath:client.key"
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="colist arabic">
-<table>
-<tr>
-<td><i class="conum" data-value="1"></i><b>1</b></td>
-<td>PEM-encoded CA certificates that verify the server. Without it, the JVM&#8217;s default trust store is used.</td>
-</tr>
-<tr>
-<td><i class="conum" data-value="2"></i><b>2</b></td>
-<td>The client certificate and its PKCS#8 private key, for mutual TLS. Configure both or neither.</td>
-</tr>
-</table>
-</div>
-<div class="paragraph">
-<p>Properties under <code>grpc.client.ssl</code> are defaults for channels that have no <code>ssl</code> settings of their own. Locations accept the <code>classpath:</code> and <code>file:</code> prefixes. Don&#8217;t combine these settings with <code>plaintext: true</code>.</p>
-</div>
-</div>
-<div class="sect3">
-<h4 id="_client_executors">Client Executors</h4>
-<div class="paragraph">
-<p>Each channel runs its callbacks, such as <code>StreamObserver.onNext</code> of an async stub, on Micronaut&#8217;s I/O executor. Set <code>grpc.client.executor</code> for every channel, or <code>grpc.channels.[NAME].executor</code> for one, to the name of another <code>Executor</code> bean. For example, to run callbacks on virtual threads:</p>
-</div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.client.executor=blocking
-grpc.channels.greeter.executor=io</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    client:
-        executor: blocking
-    channels:
-        greeter:
-            executor: io</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.client]
-executor = "blocking"
-
-[grpc.channels.greeter]
-executor = "io"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  client {
-    executor = "blocking"
-  }
-  channels {
-    greeter {
-      executor = "io"
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    client {
-      executor = "blocking"
-    }
-    channels {
-      greeter {
-        executor = "io"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "client": {
-      "executor": "blocking"
-    },
-    "channels": {
-      "greeter": {
-        "executor": "io"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>The value can also be an <code>Executor</code> instance supplied by a programmatic property source. An unknown executor name fails when the channel is created. The built-in <code>@GrpcChannel("grpc-server")</code> channel to the embedded server, used in tests, always uses the I/O executor.</p>
-</div>
-</div>
 </div>
 <div class="sect2">
 <h3 id="_auto_injected_types">Auto Injected Types</h3>
@@ -3257,72 +1974,6 @@ executor = "io"</code></pre>
 <p><code>io.grpc.NameResolver</code> - The configured name resolver</p>
 </li>
 </ul>
-</div>
-<div class="sect3">
-<h4 id="_context_propagation">Context Propagation</h4>
-<div class="paragraph">
-<p>gRPC runs a call&#8217;s response callbacks, such as <code>StreamObserver.onNext</code> of an async stub, on the channel&#8217;s executor. Micronaut captures the <code>PropagatedContext</code> of the thread that starts the call (when <code>ClientCall.start</code> runs, which a stub does for you) and makes it current again in those callbacks, so MDC entries, tracing context and other context elements of the caller are available there. Client interceptors see it in their response listeners too, including calls an interceptor completes itself without reaching the server. A callback that already runs inside a propagated context keeps it.</p>
-</div>
-<div class="paragraph">
-<p>To turn this off, set <code>grpc.client.context-propagation.enabled</code> to <code>false</code>.</p>
-</div>
-</div>
-</div>
-<div class="sect2">
-<h3 id="injectingStubs">Injecting Client Stubs</h3>
-<div class="paragraph">
-<p>Add the client processor to the annotation processor path of the module that compiles your <code>.proto</code> files:</p>
-</div>
-<div class="paragraph">
-<p>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">annotationProcessor(<span class="hljs-string">"io.micronaut.grpc:micronaut-grpc-client-processor")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;annotationProcessorPaths&gt;
-    &lt;path&gt;
-        &lt;groupId&gt;io.micronaut.grpc&lt;/groupId&gt;
-        &lt;artifactId&gt;micronaut-grpc-client-processor&lt;/artifactId&gt;
-    &lt;/path&gt;
-&lt;/annotationProcessorPaths&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-build = [
-    <span class="hljs-string">"io.micronaut.grpc:micronaut-grpc-client-processor"</span>,
-]</code></pre>
-</div>
-</div>
-</p>
-</div>
-<div class="paragraph">
-<p>For every service class that <code>protoc-gen-grpc-java</code> generates, the processor generates a bean factory for its stubs. You can then inject the blocking, async and future stubs with <code>@GrpcChannel</code>, by field or constructor:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">@Singleton
-public class GreetingClient {
-
-    private final GreeterGrpc.GreeterBlockingStub greeter;
-
-    public GreetingClient(@GrpcChannel("greeter") GreeterGrpc.GreeterBlockingStub greeter) {
-        this.greeter = greeter;
-    }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The channel is resolved and configured exactly as for an injected <code>ManagedChannel</code>, including <code>grpc.channels.[NAME]</code> configuration, interceptors and service discovery. All stubs of the same channel share one <code>ManagedChannel</code>. A stub of a disabled channel behaves like a disabled channel: a <code>@Nullable</code> or <code>Optional</code> injection point receives no stub.</p>
-</div>
-<div class="paragraph">
-<p>The generated factories are secondary beans, so a stub bean you define yourself in a <code>@Factory</code> takes precedence. Stubs of other code generators, such as the grpc-kotlin coroutine stubs, aren&#8217;t generated and still need a factory.</p>
 </div>
 </div>
 <div class="sect2">
@@ -3407,14 +2058,7 @@ class ExternalizedClients {
 <div class="content">
 <pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.channels.greeter.address=${my.server}:${my.port}
 grpc.channels.greeter.plaintext=true
-grpc.channels.greeter.enable-retry=true
-grpc.channels.greeter.max-retry-attempts=4
-grpc.channels.greeter.default-service-config.methodConfig[0].name[0].service=helloworld.Greeter
-grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.maxAttempts=4
-grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.initialBackoff=0.1s
-grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.maxBackoff=1s
-grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.backoffMultiplier=2
-grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.retryableStatusCodes[0]=UNAVAILABLE</code></pre>
+grpc.channels.greeter.max-retry-attempts=10</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3424,21 +2068,7 @@ grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.retryab
         greeter:
             address: '${my.server}:${my.port}'
             plaintext: true
-            enable-retry: true
-            max-retry-attempts: 4
-            default-service-config:
-                methodConfig:
-                    -
-                        name:
-                            -
-                                service: helloworld.Greeter
-                        retryPolicy:
-                            maxAttempts: 4
-                            initialBackoff: 0.1s
-                            maxBackoff: 1s
-                            backoffMultiplier: 2
-                            retryableStatusCodes:
-                                - UNAVAILABLE</code></pre>
+            max-retry-attempts: 10</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3446,20 +2076,7 @@ grpc.channels.greeter.default-service-config.methodConfig[0].retryPolicy.retryab
 <pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.channels.greeter]
 address = "${my.server}:${my.port}"
 plaintext = true
-enable-retry = true
-max-retry-attempts = 4
-
-[[grpc.channels.greeter.default-service-config.methodConfig]]
-
-[grpc.channels.greeter.default-service-config.methodConfig.retryPolicy]
-maxAttempts = 4
-initialBackoff = "0.1s"
-maxBackoff = "1s"
-backoffMultiplier = 2
-retryableStatusCodes = ["UNAVAILABLE"]
-
-[[grpc.channels.greeter.default-service-config.methodConfig.name]]
-service = "helloworld.Greeter"</code></pre>
+max-retry-attempts = 10</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3469,22 +2086,7 @@ service = "helloworld.Greeter"</code></pre>
     greeter {
       address = "${my.server}:${my.port}"
       plaintext = true
-      enableRetry = true
-      maxRetryAttempts = 4
-      defaultServiceConfig {
-        methodConfig = [{
-            name = [{
-                service = "helloworld.Greeter"
-              }]
-            retryPolicy {
-              maxAttempts = 4
-              initialBackoff = "0.1s"
-              maxBackoff = "1s"
-              backoffMultiplier = 2
-              retryableStatusCodes = ["UNAVAILABLE"]
-            }
-          }]
-      }
+      maxRetryAttempts = 10
     }
   }
 }</code></pre>
@@ -3498,22 +2100,7 @@ service = "helloworld.Greeter"</code></pre>
       greeter {
         address = "${my.server}:${my.port}"
         plaintext = true
-        enable-retry = true
-        max-retry-attempts = 4
-        default-service-config {
-          methodConfig = [{
-              name = [{
-                  service = "helloworld.Greeter"
-                }]
-              retryPolicy {
-                maxAttempts = 4
-                initialBackoff = "0.1s"
-                maxBackoff = "1s"
-                backoffMultiplier = 2
-                retryableStatusCodes = ["UNAVAILABLE"]
-              }
-            }]
-        }
+        max-retry-attempts = 10
       }
     }
   }
@@ -3528,22 +2115,7 @@ service = "helloworld.Greeter"</code></pre>
       "greeter": {
         "address": "${my.server}:${my.port}",
         "plaintext": true,
-        "enable-retry": true,
-        "max-retry-attempts": 4,
-        "default-service-config": {
-          "methodConfig": [{
-              "name": [{
-                  "service": "helloworld.Greeter"
-                }],
-              "retryPolicy": {
-                "maxAttempts": 4,
-                "initialBackoff": "0.1s",
-                "maxBackoff": "1s",
-                "backoffMultiplier": 2,
-                "retryableStatusCodes": ["UNAVAILABLE"]
-              }
-            }]
-        }
+        "max-retry-attempts": 10
       }
     }
   }
@@ -3742,211 +2314,11 @@ class ReactiveGreetingEndpointTest extends Specification {
 </div>
 </div>
 </div>
-<div class="sect2">
-<h3 id="_circuit_breakers">Circuit Breakers</h3>
-<div class="paragraph">
-<p>A named channel can be guarded by a circuit breaker built on <a href="https://docs.micronaut.io/latest/guide/#retry">Micronaut Retry</a>. When the server keeps failing, the circuit opens and calls fail immediately with <code>UNAVAILABLE</code> instead of waiting for a connection or a deadline, which protects both the caller and the struggling server.</p>
-</div>
-<div class="paragraph">
-<p>To use it, add the Micronaut Retry dependency:</p>
-</div>
-<div class="paragraph">
-<p>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut:micronaut-retry")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
-    &lt;groupId&gt;io.micronaut&lt;/groupId&gt;
-    &lt;artifactId&gt;micronaut-retry&lt;/artifactId&gt;
-&lt;/dependency&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-runtime = [
-    <span class="hljs-string">"io.micronaut:micronaut-retry"</span>,
-]</code></pre>
-</div>
-</div>
-</p>
-</div>
-<div class="paragraph">
-<p>Then enable the circuit breaker for the channel:</p>
-</div>
-<div class="openblock">
-<div class="title">Enabling a circuit breaker</div>
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.channels.greeter.address=greeter.internal:50051
-grpc.channels.greeter.plaintext=true
-grpc.channels.greeter.circuit-breaker.enabled=true
-grpc.channels.greeter.circuit-breaker.failure-threshold=5
-grpc.channels.greeter.circuit-breaker.reset-timeout=20s
-grpc.channels.greeter.circuit-breaker.failure-status-codes[0]=UNAVAILABLE
-grpc.channels.greeter.circuit-breaker.failure-status-codes[1]=DEADLINE_EXCEEDED</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-    channels:
-        greeter:
-            address: 'greeter.internal:50051'
-            plaintext: true
-            circuit-breaker:
-                enabled: true
-                failure-threshold: 5
-                reset-timeout: 20s
-                failure-status-codes:
-                    - UNAVAILABLE
-                    - DEADLINE_EXCEEDED</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.channels.greeter]
-address = "greeter.internal:50051"
-plaintext = true
 
-[grpc.channels.greeter.circuit-breaker]
-enabled = true
-failure-threshold = 5
-reset-timeout = "20s"
-failure-status-codes = ["UNAVAILABLE", "DEADLINE_EXCEEDED"]</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  channels {
-    greeter {
-      address = "greeter.internal:50051"
-      plaintext = true
-      circuitBreaker {
-        enabled = true
-        failureThreshold = 5
-        resetTimeout = "20s"
-        failureStatusCodes = ["UNAVAILABLE", "DEADLINE_EXCEEDED"]
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    channels {
-      greeter {
-        address = "greeter.internal:50051"
-        plaintext = true
-        circuit-breaker {
-          enabled = true
-          failure-threshold = 5
-          reset-timeout = "20s"
-          failure-status-codes = ["UNAVAILABLE", "DEADLINE_EXCEEDED"]
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "channels": {
-      "greeter": {
-        "address": "greeter.internal:50051",
-        "plaintext": true,
-        "circuit-breaker": {
-          "enabled": true,
-          "failure-threshold": 5,
-          "reset-timeout": "20s",
-          "failure-status-codes": ["UNAVAILABLE", "DEADLINE_EXCEEDED"]
-        }
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<table class="tableblock frame-all grid-all stretch">
-<colgroup>
-<col style="width: 33.3333%;">
-<col style="width: 33.3333%;">
-<col style="width: 33.3334%;">
-</colgroup>
-<thead>
-<tr>
-<th class="tableblock halign-left valign-top">Property</th>
-<th class="tableblock halign-left valign-top">Default</th>
-<th class="tableblock halign-left valign-top">Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>enabled</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>false</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Whether the channel has a circuit breaker.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>failure-threshold</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>5</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The number of consecutive failed calls that opens the circuit.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>reset-timeout</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>20s</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">How long the circuit stays open. After it, a single trial call is let through: it closes the circuit if it succeeds and opens it again if it fails. Calls made while the trial is in flight fail fast.</p></td>
-</tr>
-<tr>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>failure-status-codes</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock"><code>UNAVAILABLE</code>, <code>DEADLINE_EXCEEDED</code></p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">The status codes that count as failures. Other codes, such as <code>INVALID_ARGUMENT</code> or <code>NOT_FOUND</code>, are application errors and reset the count.</p></td>
-</tr>
-</tbody>
-</table>
-<div class="paragraph">
-<p>While the circuit is open, a call ends with status <code>UNAVAILABLE</code> and the description <code>Circuit breaker for gRPC channel [greeter] is open</code>, without reaching the network. Client interceptor beans still see these calls, so tracing and metrics record them.</p>
-</div>
-<div class="paragraph">
-<p>All stubs created from the same channel share one circuit breaker. Inject <code>GrpcCircuitBreakerRegistry</code> to read its state, for example in a health indicator:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">CircuitState state = registry.currentState("greeter").orElse(CircuitState.CLOSED);</code></pre>
-</div>
-</div>
-<div class="admonitionblock note">
-<table>
-<tr>
-<td class="icon">
-<i class="fa icon-note" title="Note"></i>
-</td>
-<td class="content">
-The circuit breaker never retries a call, because streaming calls cannot be replayed. To retry failed calls, enable retries in the channel&#8217;s gRPC service config, which applies before a call counts as failed.
-</td>
-</tr>
-</table>
-</div>
-</div>
-
-<h1 id="serviceDiscovery"><a class="anchor" href="#serviceDiscovery"></a>7 Service Discovery</h1>
+<h1 id="serviceDiscovery"><a class="anchor" href="#serviceDiscovery"></a>6 Service Discovery</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/serviceDiscovery.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/serviceDiscovery.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -4417,10 +2789,10 @@ class DiscoveryClients {
 </div>
 </div>
 
-<h1 id="tracing"><a class="anchor" href="#tracing"></a>8 Distributed Tracing</h1>
+<h1 id="tracing"><a class="anchor" href="#tracing"></a>7 Distributed Tracing</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/tracing.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/tracing.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -4551,10 +2923,10 @@ exporter = "google_cloud_trace"</code></pre>
 <p>For additional exporter options and authentication details, see the <a href="https://micronaut-projects.github.io/micronaut-tracing/latest/guide/#exporters">Micronaut Tracing OpenTelemetry exporter documentation</a>.</p>
 </div>
 
-<h1 id="protocolBuffers"><a class="anchor" href="#protocolBuffers"></a>9 Protocol Buffers Support</h1>
+<h1 id="protocolBuffers"><a class="anchor" href="#protocolBuffers"></a>8 Protocol Buffers Support</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/protocolBuffers.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/protocolBuffers.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -4595,55 +2967,11 @@ runtime = [
 <div class="paragraph">
 <p>Micronaut will now support the encoding and decoding requests / responses of type <code>application/x-protobuf</code>.</p>
 </div>
-<div class="sect2">
-<h3 id="_avoiding_reflection">Avoiding Reflection</h3>
-<div class="paragraph">
-<p>To create a message from a request body, Micronaut needs a builder for the message type. Add the <code>micronaut-protobuff-processor</code> annotation processor to generate a factory for every message class compiled in your project, so that builders are created without reflection:</p>
-</div>
-<div class="paragraph">
-<p>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">annotationProcessor(<span class="hljs-string">"io.micronaut.grpc:micronaut-protobuff-processor")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;annotationProcessorPaths&gt;
-    &lt;path&gt;
-        &lt;groupId&gt;io.micronaut.grpc&lt;/groupId&gt;
-        &lt;artifactId&gt;micronaut-protobuff-processor&lt;/artifactId&gt;
-    &lt;/path&gt;
-&lt;/annotationProcessorPaths&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-build = [
-    <span class="hljs-string">"io.micronaut.grpc:micronaut-protobuff-processor"</span>,
-]</code></pre>
-</div>
-</div>
-</p>
-</div>
-<div class="paragraph">
-<p>The processor brings Micronaut&#8217;s annotation processing (<code>micronaut-inject-java</code>) with it, so nothing else is needed on the annotation processor path. The project must have <code>micronaut-protobuff-support</code> on its compile classpath, directly or through <code>micronaut-protobuff-json-support</code>.</p>
-</div>
-<div class="paragraph">
-<p>The processor runs on the Java sources that <code>protoc</code> generates. It finds message classes by the <code>@com.google.protobuf.Generated</code> annotation and writes a small factory for each one, which Micronaut registers like its own generated services, so GraalVM native images need no extra reflection configuration for them. The JSON support in <code>micronaut-protobuff-json-support</code> uses the same factories.</p>
-</div>
-<div class="paragraph">
-<p>For compatibility, messages without a generated factory still work: Micronaut falls back to calling their static <code>newBuilder()</code> method by reflection. This applies to messages compiled elsewhere, for example in a shared library of <code>.proto</code> definitions built without the processor, and to messages in the default Java package, which the processor skips.</p>
-</div>
-</div>
 
-<h1 id="protocolBuffersJsonSupport"><a class="anchor" href="#protocolBuffersJsonSupport"></a>10 Protocol Buffers Json Support (Experimental)</h1>
+<h1 id="protocolBuffersJsonSupport"><a class="anchor" href="#protocolBuffersJsonSupport"></a>9 Protocol Buffers Json Support (Experimental)</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/protocolBuffersJsonSupport.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/protocolBuffersJsonSupport.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
@@ -4814,8 +3142,7 @@ class GreeterService extends GreeterGrpc.GreeterImplBase {
 </div>
 </div>
 <div class="paragraph">
-<p>Micronaut will now support the encoding and decoding requests / responses of type <code>application/json</code> via http 1.1.
-For browser-oriented gRPC-Web support, see the dedicated guide section at <a href="grpcWeb.html">gRPC-Web</a>.</p>
+<p>Micronaut will now support the encoding and decoding requests / responses of type <code>application/json</code> via http 1.1.</p>
 </div>
 <div class="sect1">
 <h2 id="_how_this_works">How this works</h2>
@@ -4927,422 +3254,10 @@ service Greeter {
 </div>
 </div>
 
-<h1 id="restTranscoding"><a class="anchor" href="#restTranscoding"></a>11 REST Transcoding (Experimental)</h1>
+<h1 id="repository"><a class="anchor" href="#repository"></a>10 Repository</h1>
 
 <div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/restTranscoding.adoc"'>
-        <i class='fa fa-pencil-square-o'></i> Improve this doc
-    </button>
-</div>
-
-
-<div class="paragraph">
-<p>The <code>micronaut-protobuff-json-support</code> module can expose unary gRPC methods as REST endpoints, following the <a href="https://cloud.google.com/endpoints/docs/grpc/transcoding">HTTP to gRPC transcoding</a> rules in the <code>google.api.http</code> annotations of your <code>.proto</code> files. This feature is experimental.</p>
-</div>
-<div class="paragraph">
-<p>Enable it with:</p>
-</div>
-<div class="openblock">
-<div class="content">
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">grpc.rest.transcoding.enabled=true
-grpc.rest.transcoding.timeout=30s</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">grpc:
-  rest:
-    transcoding:
-      enabled: true
-      timeout: 30s</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[grpc.rest.transcoding]
-enabled = true
-timeout = "30s"</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">grpc {
-  rest {
-    transcoding {
-      enabled = true
-      timeout = "30s"
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
-  grpc {
-    rest {
-      transcoding {
-        enabled = true
-        timeout = "30s"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
-  "grpc": {
-    "rest": {
-      "transcoding": {
-        "enabled": true,
-        "timeout": "30s"
-      }
-    }
-  }
-}</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="paragraph">
-<p>Annotate the methods you want to expose:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-protobuf hljs" data-lang="protobuf">import "google/api/annotations.proto";
-
-service LibraryService {
-  rpc GetShelf(GetShelfRequest) returns (Shelf) {
-    option (google.api.http) = { get: "/v1/{name=shelves/*}" };
-  }
-  rpc UpdateBook(UpdateBookRequest) returns (Book) {
-    option (google.api.http) = {
-      put: "/v1/books/{book.id}"
-      body: "book"
-      additional_bindings { patch: "/v1/books/{book.id}" body: "book" }
-    };
-  }
-  rpc GetBookTitle(GetBookRequest) returns (Book) {
-    option (google.api.http) = { get: "/v1/books/{id}/title" response_body: "title" };
-  }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The rules are read from the service&#8217;s protobuf descriptors when the application starts. The module uses no reflection and needs no generated code. It supports the following:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>The <code>get</code>, <code>post</code>, <code>put</code>, <code>patch</code> and <code>delete</code> methods, custom methods (<code>custom: { kind: "&#8230;&#8203;" }</code>, where <code>kind: "*"</code> matches any HTTP method unless a rule for that method also matches) and <code>additional_bindings</code>.</p>
-</li>
-<li>
-<p>Path templates with literal segments, <code><strong></code> and <code></strong>*</code> wildcards, variables with or without a sub-template (<code>{name=shelves/*}</code>), nested field paths (<code>{book.id}</code>) and a verb suffix (<code>/v1/books/{id}:archive</code>).</p>
-</li>
-<li>
-<p><code>body: "<strong>"</code>, <code>body: "&lt;field&gt;"</code> or no body. When the body is not <code></strong></code>, query parameters set the remaining fields. Query parameters may use proto field names or JSON names, including nested paths like <code>paging.token</code>, and a repeated field takes repeated parameters. A field bound by the path or the body is not overridden by a query parameter, whichever name the parameter uses.</p>
-</li>
-<li>
-<p><code>response_body</code>, which returns a single field of the response instead of the whole message.</p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>A request is matched against the rules before routing. Requests that match no rule continue to your controllers. A matching request is dispatched in-process to the gRPC service, through the <code>ServerInterceptor</code> beans of the application. The HTTP request headers become gRPC metadata, except for hop-by-hop and transport headers, <code>grpc-*</code> headers and binary (<code>-bin</code>) headers. Interceptors that authenticate from metadata therefore also apply to REST calls.</p>
-</div>
-<div class="paragraph">
-<p>The request and response bodies use the protobuf JSON mapping. When a call fails, the gRPC status is mapped to an HTTP status in the same way as Google APIs: <code>INVALID_ARGUMENT</code> becomes <code>400</code>, <code>NOT_FOUND</code> becomes <code>404</code>, <code>UNAUTHENTICATED</code> becomes <code>401</code>, and so on. The body has the following form:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-json hljs" data-lang="json">{"error": {"code": 404, "message": "Shelf not found", "status": "NOT_FOUND"}}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>A request body that is not valid JSON, or that does not match the request message, is rejected with <code>400</code>.</p>
-</div>
-<div class="paragraph">
-<p>The following are not supported:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>Streaming methods: rules on client, server or bidirectional streaming methods are skipped with a warning.</p>
-</li>
-<li>
-<p><code>google.protobuf.Any</code> fields, because no type registry is configured.</p>
-</li>
-<li>
-<p>Unknown query parameters are ignored, not rejected.</p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>Unlike the <code>/grpc-json</code> endpoints described above, transcoding does not use the <code>@GrpcRestJsonExposed</code> annotation. It exposes only the methods annotated with <code>google.api.http</code>, with the paths and HTTP methods those annotations define.</p>
-</div>
-
-<h1 id="grpcWeb"><a class="anchor" href="#grpcWeb"></a>12 gRPC-Web</h1>
-
-<div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/grpcWeb.adoc"'>
-        <i class='fa fa-pencil-square-o'></i> Improve this doc
-    </button>
-</div>
-
-
-<div id="preamble">
-<div class="sectionbody">
-<div class="paragraph">
-<p>Micronaut can also expose <code>@GrpcRestJsonExposed</code> methods through the gRPC-Web wire protocol over HTTP/1.1.</p>
-</div>
-<div class="paragraph">
-<p>This is useful when a browser or browser-facing proxy needs protobuf-native unary calls instead of the JSON transcoding endpoint described in <a href="protocolBuffersJsonSupport.html">Protocol Buffers Json Support</a>.</p>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_setup">Setup</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>Add the JSON support module:</p>
-</div>
-<div class="paragraph">
-<p>        <div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="gradle">implementation(<span class="hljs-string">"io.micronaut.grpc:micronaut-protobuff-json-support")</span></code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-xml hljs" data-lang="maven">&lt;dependency&gt;
-    &lt;groupId&gt;io.micronaut.grpc&lt;/groupId&gt;
-    &lt;artifactId&gt;micronaut-protobuff-json-support&lt;/artifactId&gt;
-&lt;/dependency&gt;</code></pre>
-</div>
-</div>
-<div class="listingblock multi-language-sample">
-<div class="title"></div>
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="pyronaut">[tool.pyronaut.dependencies]
-runtime = [
-    <span class="hljs-string">"io.micronaut.grpc:micronaut-protobuff-json-support"</span>,
-]</code></pre>
-</div>
-</div>
-</p>
-</div>
-<div class="paragraph">
-<p>Then annotate the gRPC service method you want to expose:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">package com.example.services;
-
-import io.grpc.stub.StreamObserver;
-import io.micronaut.grpc.annotation.GrpcRestJsonExposed;
-import jakarta.inject.Singleton;
-import org.example.grpc.GreeterGrpc;
-import org.example.grpc.HelloRequest;
-import org.example.grpc.HelloResponse;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-@Singleton
-public class GreeterService extends GreeterGrpc.GreeterImplBase {
-    private static final Logger log = LoggerFactory.getLogger(GreeterService.class);
-
-    @GrpcRestJsonExposed
-    @Override
-    public void sayHello(HelloRequest request, StreamObserver&lt;HelloResponse&gt; responseObserver) {
-        log.debug("Received request: {}", request);
-        String name = request.getName();
-        String greeting = "Hello, " + name;
-
-        HelloResponse reply = HelloResponse.newBuilder()
-                .setGreeting(greeting)
-                .build();
-
-        responseObserver.onNext(reply);
-        responseObserver.onCompleted();
-    }
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>The same annotation enables both:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>the JSON endpoint at <code>/grpc-json/{serviceName}/{method}</code></p>
-</li>
-<li>
-<p>the gRPC-Web endpoint at <code>/grpc-web/{serviceName}/{method}</code></p>
-</li>
-</ul>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_endpoint_shape">Endpoint Shape</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>Unary gRPC-Web requests are served from:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-none hljs">/grpc-web/{serviceName}/{method}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>For the sample <code>GreeterService#sayHello</code> method this becomes:</p>
-</div>
-<div class="paragraph">
-<p><code><a href="http://localhost:8080/grpc-web/GreeterService/sayHello" class="bare">http://localhost:8080/grpc-web/GreeterService/sayHello</a></code></p>
-</div>
-<div class="paragraph">
-<p>The path prefix defaults to <code>grpc-web</code> and can be changed with:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">micronaut:
-    grpc:
-        web:
-            path: custom-grpc-web</code></pre>
-</div>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_supported_content_types">Supported Content Types</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>The endpoint accepts the following media types, ignoring case and parameters, and answers with the media type of the request:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p><code>application/grpc-web</code> and <code>application/grpc-web+proto</code></p>
-</li>
-<li>
-<p><code>application/grpc-web-text</code> and <code>application/grpc-web-text+proto</code></p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>Binary requests use the standard gRPC-Web frame format.
-Text requests use the same frames, base64-encoded for browser compatibility.</p>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_request_format">Request Format</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>Each request body must contain a framed protobuf message:</p>
-</div>
-<div class="olist arabic">
-<ol class="arabic">
-<li>
-<p>One byte of flags.</p>
-</li>
-<li>
-<p>Four bytes of message length.</p>
-</li>
-<li>
-<p>The serialized protobuf payload.</p>
-</li>
-</ol>
-</div>
-<div class="paragraph">
-<p>The current implementation supports unary requests with an uncompressed data frame.
-Compressed request frames are rejected.</p>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_response_format">Response Format</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>Successful responses include:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>one protobuf data frame containing the unary response message</p>
-</li>
-<li>
-<p>one trailers frame containing <code>grpc-status: 0</code></p>
-</li>
-</ul>
-</div>
-<div class="paragraph">
-<p>The status is only sent in the trailers frame, not as response headers.</p>
-</div>
-<div class="paragraph">
-<p>Error responses are also returned using gRPC-Web framing, with a trailers frame containing <code>grpc-status</code> and <code>grpc-message</code>:</p>
-</div>
-<div class="ulist">
-<ul>
-<li>
-<p>A status raised by the service, passed to <code>onError</code> or thrown as a <code>StatusRuntimeException</code>, is sent as is.</p>
-</li>
-<li>
-<p>An unknown service or method is sent as <code>UNIMPLEMENTED</code> (12), and a malformed request as <code>INVALID_ARGUMENT</code> (3).</p>
-</li>
-<li>
-<p>Any other failure is sent as <code>INTERNAL</code> (13) with a generic message, so that internal error details are not exposed. The failure is logged.</p>
-</li>
-</ul>
-</div>
-</div>
-</div>
-<div class="sect1">
-<h2 id="_example_flow">Example Flow</h2>
-<div class="sectionbody">
-<div class="paragraph">
-<p>With this proto definition:</p>
-</div>
-<div class="listingblock">
-<div class="content">
-<pre class="highlightjs highlight"><code class="language-protobuf hljs" data-lang="protobuf">syntax = "proto3";
-package helloworld;
-
-option java_package = "org.example.grpc";
-option java_outer_classname = "HelloworldProto";
-option java_multiple_files = true;
-
-message HelloRequest {
-  string name = 1;
-}
-
-message HelloResponse {
-  string greeting = 1;
-}
-
-service Greeter {
-  rpc sayHello (HelloRequest) returns (HelloResponse);
-}</code></pre>
-</div>
-</div>
-<div class="paragraph">
-<p>the gRPC-Web endpoint expects a framed <code>HelloRequest</code> protobuf payload and returns a framed <code>HelloResponse</code> protobuf payload.</p>
-</div>
-<div class="paragraph">
-<p>In practice, a browser application will usually rely on a gRPC-Web client library or proxy to construct these frames rather than building them manually.</p>
-</div>
-</div>
-</div>
-
-<h1 id="repository"><a class="anchor" href="#repository"></a>13 Repository</h1>
-
-<div class='contribute-btn'>
-    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.2.x/src/main/docs/guide/repository.adoc"'>
+    <button type='button' class='btn btn-default' onclick='window.location.href="https://github.com/micronaut-projects/micronaut-grpc/edit/5.3.x/src/main/docs/guide/repository.adoc"'>
         <i class='fa fa-pencil-square-o'></i> Improve this doc
     </button>
 </div>
