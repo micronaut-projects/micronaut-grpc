@@ -4,6 +4,9 @@ plugins {
 }
 
 dependencies {
+    runtimeOnly(libs.guava) {
+        because("Maven consumers don't inherit the published dependency constraint; grpc-java brings in a Guava version affected by GHSA-xxph-c9ww-hj94")
+    }
     api platform(libs.boms.protobuf)
     api platform(libs.boms.grpc)
     api projects.micronautGrpcAnnotation
@@ -16,11 +19,14 @@ dependencies {
     }
 
     compileOnly mn.micronaut.discovery.core
+    compileOnly mn.micronaut.retry
 
     implementation libs.grpc.netty
     implementation mn.reactor
     implementation mn.micronaut.buffer.netty
 
+    testAnnotationProcessor mn.micronaut.inject.java
+    testAnnotationProcessor projects.micronautGrpcClientProcessor
     testCompileOnly libs.javax.annotation.api
     testCompileOnly libs.managed.protobuf.java
 
@@ -29,6 +35,7 @@ dependencies {
     testImplementation mnReactor.micronaut.reactor.http.client
     testImplementation mn.micronaut.jackson.databind
     testImplementation libs.opentracing.mock
+    testImplementation mn.micronaut.retry
 
     testRuntimeOnly mn.micronaut.jackson.databind
 }
@@ -59,4 +66,25 @@ micronautBuild {
     binaryCompatibility {
         acceptedRegressionsFile = file("config/accepted-api-changes.json")
     }
+}
+
+testing {
+    suites {
+        // Runs without the gRPC server and HTTP modules, which the main test suite depends on, to check that the client
+        // works on its own.
+        clientOnlyTest(JvmTestSuite) {
+            useJUnitJupiter()
+            dependencies {
+                implementation platform(mn.micronaut.core.bom)
+                implementation platform(libs.boms.grpc)
+                implementation project()
+                implementation mn.micronaut.context
+                implementation libs.grpc.netty
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn testing.suites.clientOnlyTest
 }
