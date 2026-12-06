@@ -116,20 +116,10 @@ public class GrpcServerBuilder {
                                           @Nullable List<ServerInterceptor> interceptors,
                                           @Nullable List<ServerTransportFilter> serverTransportFilters,
                                           @Nullable List<ServerServiceDefinition> serverServiceDefinitions) {
-        // the reloader exists in development mode only: the server it keeps across restarts serves the services,
-        // interceptors and executor of each generation in turn, rather than being built with those of the first
-        DevelopmentGrpcReloader reloader = beanContext == null ? null : beanContext.findBean(DevelopmentGrpcReloader.class).orElse(null);
-        if (reloader != null && reloader.adopt(serverBuilder, configuration, serverTransportFilters)) {
+        if (adoptedByReloader(serverBuilder, configuration, serverTransportFilters)) {
             return;
         }
-        configuration.getExecutor().ifPresent(executorName -> {
-            if (beanContext == null) {
-                throw new ConfigurationException("A BeanContext is required to resolve the executor bean named [" + executorName + "]");
-            }
-            Executor executor = beanContext.findBean(Executor.class, Qualifiers.byName(executorName))
-                .orElseThrow(() -> new ConfigurationException("No executor bean named [" + executorName + "] is available"));
-            serverBuilder.executor(executor);
-        });
+        configuration.getExecutor().ifPresent(executorName -> configureExecutor(serverBuilder, executorName));
         if (healthStatusManagerContainer != null) {
             HealthStatusManager healthStatusManager = healthStatusManagerContainer.getHealthStatusManager();
             if (LOG.isDebugEnabled()) {
@@ -158,5 +148,27 @@ public class GrpcServerBuilder {
         if (CollectionUtils.isNotEmpty(serverServiceDefinitions)) {
             serverBuilder.addServices(serverServiceDefinitions);
         }
+    }
+
+    /**
+     * The reloader exists in development mode only: the server it keeps across restarts serves the services,
+     * interceptors and executor of each generation in turn, rather than being built with those of the first.
+     *
+     * @return Whether the reloader prepared the builder, which must then be given nothing more
+     */
+    private boolean adoptedByReloader(ServerBuilder<?> serverBuilder,
+                                      GrpcServerConfiguration configuration,
+                                      @Nullable List<ServerTransportFilter> serverTransportFilters) {
+        DevelopmentGrpcReloader reloader = beanContext == null ? null : beanContext.findBean(DevelopmentGrpcReloader.class).orElse(null);
+        return reloader != null && reloader.adopt(serverBuilder, configuration, serverTransportFilters);
+    }
+
+    private void configureExecutor(ServerBuilder<?> serverBuilder, String executorName) {
+        if (beanContext == null) {
+            throw new ConfigurationException("A BeanContext is required to resolve the executor bean named [" + executorName + "]");
+        }
+        Executor executor = beanContext.findBean(Executor.class, Qualifiers.byName(executorName))
+            .orElseThrow(() -> new ConfigurationException("No executor bean named [" + executorName + "] is available"));
+        serverBuilder.executor(executor);
     }
 }

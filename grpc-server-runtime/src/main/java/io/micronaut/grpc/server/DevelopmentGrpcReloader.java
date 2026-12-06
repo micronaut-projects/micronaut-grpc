@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Keeps the gRPC server in step with the code in development mode. It exists only in development mode, so nothing of
@@ -113,7 +114,7 @@ final class DevelopmentGrpcReloader {
      */
     private @Nullable ServerBuilder<?> adoptedBuilder;
     private @Nullable Executor executor;
-    private volatile DevelopmentGrpcServer.@Nullable Generation generation;
+    private final AtomicReference<DevelopmentGrpcServer.@Nullable Generation> generation = new AtomicReference<>();
     /**
      * Whether beans are being recreated in place: the embedded server stopped with them is created again at once.
      */
@@ -205,8 +206,7 @@ final class DevelopmentGrpcReloader {
         if (!adopted || !server.holds(generationServer)) {
             return false;
         }
-        DevelopmentGrpcServer.Generation stopping = generation;
-        generation = null;
+        DevelopmentGrpcServer.Generation stopping = generation.getAndSet(null);
         if (stopping != null && !replacingInPlace) {
             server.deactivate(stopping);
         }
@@ -231,7 +231,7 @@ final class DevelopmentGrpcReloader {
             return;
         }
         DevelopmentGrpcServer.Generation next = new DevelopmentGrpcServer.Generation(services(), interceptors(), generationExecutor);
-        generation = next;
+        generation.set(next);
         server.activate(next);
     }
 
@@ -297,22 +297,11 @@ final class DevelopmentGrpcReloader {
             // the next generation serves its own services on the kept server
             return;
         }
-        boolean retired = !change.retiredLoaders().isEmpty();
         Set<String> changed = new HashSet<>();
         for (ClassChange classChange : change.changes()) {
             changed.add(classChange.className());
         }
-        List<Object> beans = new ArrayList<>();
-        for (Class<?> type : SERVED_TYPES) {
-            for (BeanRegistration<?> registration : beanContext.getActiveBeanRegistrations(type)) {
-                BeanDefinition<?> definition = registration.getBeanDefinition();
-                boolean stale = retired || changed.contains(definition.getBeanType().getName())
-                    || definition.getDeclaringType().map(declaring -> changed.contains(declaring.getName())).orElse(false);
-                if (stale && !containsSame(beans, registration.bean())) {
-                    beans.add(registration.bean());
-                }
-            }
-        }
+        List<Object> beans = staleBeans(!change.retiredLoaders().isEmpty(), changed);
         if (beans.isEmpty()) {
             return;
         }
@@ -320,22 +309,47 @@ final class DevelopmentGrpcReloader {
         replacingInPlace = true;
         try {
             if (beanContext instanceof WatchableBeanContext context) {
-                if (adopted) {
-                    // the context refuses to destroy a running embedded server with the beans it received, since that
-                    // would stop the application: stopped first, it leaves the kept server serving the generation, and
-                    // it is created and started again below
-                    for (BeanRegistration<GrpcEmbeddedServer> registration : beanContext.getActiveBeanRegistrations(GrpcEmbeddedServer.class)) {
-                        registration.bean().stop();
-                    }
-                }
-                for (Object bean : beans) {
-                    // false for a bean destroyed with one recreated before it: the context creates it again on request
-                    context.recreate(bean);
-                }
+                recreate(context, beans);
             }
             serveCurrent();
         } finally {
             replacingInPlace = false;
+        }
+    }
+
+    /**
+     * The services, interceptors and service definitions built from a changed class, or all of them when a
+     * classloader is retired, each once.
+     */
+    private List<Object> staleBeans(boolean retired, Set<String> changed) {
+        List<Object> beans = new ArrayList<>();
+        for (Class<?> type : SERVED_TYPES) {
+            for (BeanRegistration<?> registration : beanContext.getActiveBeanRegistrations(type)) {
+                if ((retired || isChanged(registration.getBeanDefinition(), changed)) && !containsSame(beans, registration.bean())) {
+                    beans.add(registration.bean());
+                }
+            }
+        }
+        return beans;
+    }
+
+    private static boolean isChanged(BeanDefinition<?> definition, Set<String> changed) {
+        return changed.contains(definition.getBeanType().getName())
+            || definition.getDeclaringType().map(declaring -> changed.contains(declaring.getName())).orElse(false);
+    }
+
+    private void recreate(WatchableBeanContext context, List<Object> beans) {
+        if (adopted) {
+            // the context refuses to destroy a running embedded server with the beans it received, since that
+            // would stop the application: stopped first, it leaves the kept server serving the generation, and
+            // it is created and started again by serveCurrent
+            for (BeanRegistration<GrpcEmbeddedServer> registration : beanContext.getActiveBeanRegistrations(GrpcEmbeddedServer.class)) {
+                registration.bean().stop();
+            }
+        }
+        for (Object bean : beans) {
+            // false for a bean destroyed with one recreated before it: the context creates it again on request
+            context.recreate(bean);
         }
     }
 
@@ -347,7 +361,7 @@ final class DevelopmentGrpcReloader {
         if (!adopted) {
             return;
         }
-        if (generation == null) {
+        if (generation.get() == null) {
             // the embedded server was destroyed with a bean it received: created and started again on the kept server
             beanContext.findBean(GrpcEmbeddedServer.class).ifPresent(GrpcEmbeddedServer::start);
         } else {

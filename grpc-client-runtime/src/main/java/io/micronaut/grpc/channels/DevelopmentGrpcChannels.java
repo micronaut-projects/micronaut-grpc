@@ -55,6 +55,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The gRPC channels kept across the restarts of the application in development mode, with their connections, so that
@@ -84,7 +85,7 @@ final class DevelopmentGrpcChannels {
     private final Set<String> claimed = new HashSet<>();
     private final Executor executor = new GenerationExecutor();
     private final AtomicInteger holdThreads = new AtomicInteger();
-    private volatile @Nullable Executor current;
+    private final AtomicReference<@Nullable Executor> current = new AtomicReference<>();
     private @Nullable ExecutorService holdExecutor;
     private boolean closed;
 
@@ -106,7 +107,7 @@ final class DevelopmentGrpcChannels {
      */
     @Nullable ManagedChannel channel(ApplicationContext context, String key, String target) {
         ExecutorService generationExecutor = context.getBean(ExecutorService.class, Qualifiers.byName(TaskExecutors.IO));
-        if (current != generationExecutor) {
+        if (current.get() != generationExecutor) {
             // the first channel of the generation
             activate(generationExecutor);
             watchConfiguration(context);
@@ -216,7 +217,7 @@ final class DevelopmentGrpcChannels {
      * @param generationExecutor The executor of the generation
      */
     void activate(Executor generationExecutor) {
-        current = generationExecutor;
+        current.set(generationExecutor);
     }
 
     /**
@@ -292,7 +293,7 @@ final class DevelopmentGrpcChannels {
      * did not ask for is shut down.
      */
     void generationEnded() {
-        current = null;
+        current.set(null);
         List<ManagedChannel> unclaimed = new ArrayList<>();
         synchronized (this) {
             for (Iterator<Map.Entry<String, ManagedChannel>> iterator = channels.entrySet().iterator(); iterator.hasNext(); ) {
@@ -390,7 +391,7 @@ final class DevelopmentGrpcChannels {
     private final class GenerationExecutor implements Executor {
         @Override
         public void execute(Runnable task) {
-            Executor running = current;
+            Executor running = current.get();
             if (running != null) {
                 try {
                     running.execute(task);

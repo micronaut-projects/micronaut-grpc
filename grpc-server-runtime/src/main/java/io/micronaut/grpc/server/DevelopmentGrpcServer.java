@@ -57,6 +57,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The gRPC server kept across the restarts of the application in development mode, with its port, its connections
@@ -115,7 +116,7 @@ final class DevelopmentGrpcServer {
     private final AtomicInteger holdThreads = new AtomicInteger();
     private @Nullable Server server;
     private boolean started;
-    private volatile @Nullable Generation current;
+    private final AtomicReference<@Nullable Generation> current = new AtomicReference<>();
     /**
      * The generations replaced in place while calls of theirs were running, drained with the one that stops.
      */
@@ -216,7 +217,7 @@ final class DevelopmentGrpcServer {
      */
     void activate(Generation generation) {
         synchronized (lock) {
-            Generation replaced = current;
+            Generation replaced = current.get();
             if (replaced != null && replaced != generation) {
                 // replaced in place: its calls in flight finish on it, and are drained with the generation that stops
                 replacedGenerations.removeIf(Generation::isIdle);
@@ -224,7 +225,7 @@ final class DevelopmentGrpcServer {
                     replacedGenerations.add(replaced);
                 }
             }
-            current = generation;
+            current.set(generation);
             lock.notifyAll();
         }
     }
@@ -238,8 +239,8 @@ final class DevelopmentGrpcServer {
     void deactivate(Generation generation) {
         List<Generation> stopping = new ArrayList<>();
         synchronized (lock) {
-            if (current == generation) {
-                current = null;
+            if (current.get() == generation) {
+                current.set(null);
             }
             stopping.addAll(replacedGenerations);
             replacedGenerations.clear();
@@ -268,7 +269,7 @@ final class DevelopmentGrpcServer {
             released = server;
             server = null;
             started = false;
-            current = null;
+            current.set(null);
             lock.notifyAll();
         }
         shutdown(released);
@@ -323,14 +324,14 @@ final class DevelopmentGrpcServer {
     }
 
     private @Nullable Generation awaitGeneration() {
-        Generation running = current;
+        Generation running = current.get();
         if (running != null) {
             return running;
         }
         // the stopping generation may wait for its calls for the whole await termination before the next one starts
         long deadline = System.nanoTime() + timeout.toNanos() + NEXT_GENERATION_START.toNanos();
         synchronized (lock) {
-            while (current == null && !closed && server != null) {
+            while (current.get() == null && !closed && server != null) {
                 long remaining = deadline - System.nanoTime();
                 if (remaining <= 0) {
                     break;
@@ -342,7 +343,7 @@ final class DevelopmentGrpcServer {
                     break;
                 }
             }
-            return current;
+            return current.get();
         }
     }
 
@@ -571,7 +572,7 @@ final class DevelopmentGrpcServer {
     private final class GenerationRegistry extends HandlerRegistry {
         @Override
         public List<ServerServiceDefinition> getServices() {
-            Generation running = current;
+            Generation running = current.get();
             return running == null ? List.of() : List.copyOf(running.served.values());
         }
 
@@ -606,7 +607,7 @@ final class DevelopmentGrpcServer {
     private final class GenerationExecutor implements Executor {
         @Override
         public void execute(Runnable task) {
-            Generation running = current;
+            Generation running = current.get();
             if (running != null) {
                 try {
                     running.executor.execute(task);

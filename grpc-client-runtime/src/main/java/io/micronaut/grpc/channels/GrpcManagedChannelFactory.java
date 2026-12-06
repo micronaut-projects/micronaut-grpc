@@ -108,26 +108,28 @@ public class GrpcManagedChannelFactory implements AutoCloseable {
         }
 
 
-        return channels.computeIfAbsent(new ChannelKey(argument, target), channelKey -> {
-            // in development mode the channel may be the one kept across restarts
-            ManagedChannel channel = developmentChannels == null ? null : developmentChannels.channel(beanContext, target + '#' + argument.getName(), target);
-            if (channel == null) {
-                final NettyChannelBuilder nettyChannelBuilder = beanContext.createBean(NettyChannelBuilder.class, target);
-                channel = nettyChannelBuilder.build();
-            }
-            final ManagedChannel built = channel;
-            beanContext.findBean(GrpcNamedManagedChannelConfiguration.class, Qualifiers.byName(target))
-                .ifPresent(channelConfig -> {
-                    if (channelConfig.isConnectOnStartup()) {
-                        LOG.debug("Connecting to the channel: {}", target);
-                        if (!connectOnStartup(built, channelConfig.getConnectionTimeout())) {
-                            throw new IllegalStateException("Unable to connect to the channel: " + target);
-                        }
-                        LOG.debug("Successfully connected to the channel: {}", target);
+        return channels.computeIfAbsent(new ChannelKey(argument, target), channelKey -> newChannel(argument, target));
+    }
+
+    private ManagedChannel newChannel(Argument<?> argument, String target) {
+        // in development mode the channel may be the one kept across restarts
+        ManagedChannel channel = developmentChannels == null ? null : developmentChannels.channel(beanContext, target + '#' + argument.getName(), target);
+        if (channel == null) {
+            final NettyChannelBuilder nettyChannelBuilder = beanContext.createBean(NettyChannelBuilder.class, target);
+            channel = nettyChannelBuilder.build();
+        }
+        final ManagedChannel built = channel;
+        beanContext.findBean(GrpcNamedManagedChannelConfiguration.class, Qualifiers.byName(target))
+            .ifPresent(channelConfig -> {
+                if (channelConfig.isConnectOnStartup()) {
+                    LOG.debug("Connecting to the channel: {}", target);
+                    if (!connectOnStartup(built, channelConfig.getConnectionTimeout())) {
+                        throw new IllegalStateException("Unable to connect to the channel: " + target);
                     }
-                });
-            return built;
-        });
+                    LOG.debug("Successfully connected to the channel: {}", target);
+                }
+            });
+        return built;
     }
 
     private boolean isEnabled(String target) {

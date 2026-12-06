@@ -36,6 +36,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -176,6 +178,51 @@ class GrpcReloadTest {
         }
         """;
 
+    private static final String TRANSPORT_FILTER = """
+        package example;
+
+        import io.grpc.ServerTransportFilter;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class CountingTransportFilter extends ServerTransportFilter {
+        }
+        """;
+
+    private static final String BUILDER_LISTENER = """
+        package example;
+
+        import io.grpc.netty.NettyServerBuilder;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class BuilderListener implements BeanCreatedEventListener<NettyServerBuilder> {
+            @Override
+            public NettyServerBuilder onCreated(BeanCreatedEvent<NettyServerBuilder> event) {
+                return event.getBean();
+            }
+        }
+        """;
+
+    private static final String CHANNEL_BUILDER_LISTENER = """
+        package example;
+
+        import io.grpc.netty.NettyChannelBuilder;
+        import io.micronaut.context.event.BeanCreatedEvent;
+        import io.micronaut.context.event.BeanCreatedEventListener;
+        import jakarta.inject.Singleton;
+
+        @Singleton
+        public class ChannelBuilderListener implements BeanCreatedEventListener<NettyChannelBuilder> {
+            @Override
+            public NettyChannelBuilder onCreated(BeanCreatedEvent<NettyChannelBuilder> event) {
+                return event.getBean();
+            }
+        }
+        """;
+
     private static final String SERVER_HOLDER = "io.micronaut.grpc.server.DevelopmentGrpcServer";
     private static final String CHANNELS_HOLDER = "io.micronaut.grpc.channels.DevelopmentGrpcChannels";
 
@@ -312,6 +359,141 @@ class GrpcReloadTest {
             assertEquals("second:second app", callThroughApplication(harness.context(), "app"));
             firstChannel[0] = null;
             server = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aTransportFilterOfTheApplicationKeepsTheServerFromBeingRetained() throws Exception {
+        assertServerNotRetained("example.CountingTransportFilter", TRANSPORT_FILTER);
+    }
+
+    @Test
+    void aListenerOfTheServerBuilderInTheApplicationKeepsTheServerFromBeingRetained() throws Exception {
+        assertServerNotRetained("example.BuilderListener", BUILDER_LISTENER);
+    }
+
+    private void assertServerNotRetained(String className, String source) throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source(className, source);
+            harness.start();
+            assertEquals("first hello", call("hello"));
+            Server[] firstServer = {harness.context().getBean(GrpcEmbeddedServer.class).getServer()};
+
+            harness.source("example.EchoService", SERVICE.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+
+            // each generation builds and binds its own server, as outside development mode
+            assertNotSame(firstServer[0], harness.context().getBean(GrpcEmbeddedServer.class).getServer());
+            assertTrue(firstServer[0].isShutdown(), "the server of the stopped generation is shut down");
+            assertEquals(port, harness.context().getBean(GrpcEmbeddedServer.class).getPort());
+            closeChannel();
+            channel = null;
+            assertEquals("second hello", call("hello"));
+            firstServer[0] = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void anInPlaceChangeThatRetiresAClassloaderRecreatesEveryServiceAndInterceptor() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.CountingInterceptor", SERVER_INTERCEPTOR.formatted("first"));
+            harness.start();
+            assertEquals("first hello", call("hello"));
+            Object service = bean(harness.context(), "example.EchoService");
+            Object interceptor = bean(harness.context(), "example.CountingInterceptor");
+            Server server = harness.context().getBean(GrpcEmbeddedServer.class).getServer();
+            // the kept server lists the services of the running generation
+            assertTrue(server.getServices().stream().anyMatch(definition -> definition.getServiceDescriptor().getName().equals(Echo.SERVICE)),
+                server.getServices().toString());
+
+            // a class of another generation, which nothing serves, changes in place: nothing is recreated
+            changedInPlace(harness, GrpcReloadTest.class.getName());
+            assertSame(service, bean(harness.context(), "example.EchoService"));
+
+            ApplicationContext context = harness.context();
+            try (URLClassLoader retired = new URLClassLoader(new URL[0], null)) {
+                context.publishEvent(new ClassChangeEvent(GrpcReloadTest.class, Set.of(retired), context.getClassLoader(),
+                    List.of(), ReloadStrategy.RELOAD));
+            }
+            context = null;
+
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertNotSame(service, bean(harness.context(), "example.EchoService"), "the service bean is recreated");
+            assertNotSame(interceptor, bean(harness.context(), "example.CountingInterceptor"), "the interceptor bean is recreated");
+            assertSame(server, harness.context().getBean(GrpcEmbeddedServer.class).getServer());
+            assertEquals("first hello", call("hello"));
+            assertEquals(List.of("first Unary"), received(harness.context(), "example.CountingInterceptor"));
+            service = null;
+            interceptor = null;
+            server = null;
+        }
+    }
+
+    @Test
+    void aListenerOfTheChannelBuilderInTheApplicationKeepsTheChannelFromBeingRetained() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.source("example.ChannelBuilderListener", CHANNEL_BUILDER_LISTENER);
+            harness.start();
+            assertEquals("first:first app", callThroughApplication(harness.context(), "app"));
+            ManagedChannel[] firstChannel = {applicationChannel(harness.context())};
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+
+            // the channel was built through the listener of the stopped generation: it is not kept
+            assertNotSame(firstChannel[0], applicationChannel(harness.context()));
+            assertTrue(firstChannel[0].isShutdown(), "the channel that was not kept is shut down");
+            assertEquals("second:first app", callThroughApplication(harness.context(), "app"));
+            firstChannel[0] = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aChannelToAnAddressIsKeptAndOneTheNextGenerationNoLongerUsesIsShutDown() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of("grpc.channels.echo.address", "localhost:" + port));
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            ManagedChannel[] kept = {applicationChannel(harness.context())};
+            // an asynchronous call runs its callbacks on the executor of the running generation
+            assertEquals("first app", ClientCalls.futureUnaryCall(kept[0].newCall(Echo.UNARY, CallOptions.DEFAULT), "app").get(30, TimeUnit.SECONDS));
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            assertSame(kept[0], applicationChannel(harness.context()));
+            assertEquals("first app", ClientCalls.futureUnaryCall(kept[0].newCall(Echo.UNARY, CallOptions.DEFAULT), "app").get(30, TimeUnit.SECONDS));
+
+            // the client of the next generation injects the channel at another injection point: it gets a channel of
+            // its own, and the one no generation claimed is shut down as that generation ends
+            harness.source("example.EchoClient", CLIENT.formatted("third")
+                .replace("ManagedChannel channel)", "ManagedChannel other)")
+                .replace("this.channel = channel;", "this.channel = other;"));
+            harness.reload();
+            assertEquals(3, harness.generation());
+            assertNotSame(kept[0], applicationChannel(harness.context()));
+            assertEquals("third:first app", callThroughApplication(harness.context(), "app"));
+            harness.source("example.EchoService", SERVICE.formatted("fourth"));
+            harness.reload();
+            assertEquals(4, harness.generation());
+            awaitTrue("the unclaimed channel is shut down", () -> kept[0].isShutdown());
+            kept[0] = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
         }
