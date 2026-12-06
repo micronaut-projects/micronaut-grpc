@@ -17,9 +17,10 @@ if (System.getenv("SONAR_TOKEN") != null) {
     // projects contribute no JaCoCo report to the aggregate (the Python suite runs in its own
     // workflow, on a GraalVM JDK, and none of the sample projects is a library), so Sonar sees
     // every snippet line as uncovered. They stay in the analysis for issues, just not for coverage.
+    // The CI scripts under .github are not part of the library either.
     def docsSampleCoverageExcludes = subprojects
             .findAll { it.projectDir.name.startsWith("test-suite") }
-            .collect { "${it.projectDir.name}/**/*" }
+            .collect { "${it.projectDir.name}/**/*" } + [".github/**/*"]
     sonarqube {
         properties {
             property "sonar.coverage.exclusions", docsSampleCoverageExcludes.join(",")
