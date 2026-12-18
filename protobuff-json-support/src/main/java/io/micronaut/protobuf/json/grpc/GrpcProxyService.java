@@ -114,7 +114,7 @@ public class GrpcProxyService {
      * @param registry gRPC service registry
      * @param context application context
      * @param transcoder protobuf JSON transcoder
-     * @deprecated Use {@link GrpcProxyService(GrpcServiceRegistry, ApplicationContext, ProtobufJsonTranscoder, GrpcJsonConfiguration)} instead.
+     * @deprecated Use {@link #GrpcProxyService(GrpcServiceRegistry, ApplicationContext, ProtobufJsonTranscoder, GrpcJsonConfiguration)} instead.
      */
     @Deprecated(forRemoval = true, since = "5.1.0")
     public GrpcProxyService(GrpcServiceRegistry registry,
