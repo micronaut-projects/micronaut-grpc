@@ -127,6 +127,10 @@ final class DevelopmentGrpcServer {
     private boolean claimed;
     private boolean closed;
     /**
+     * Whether the server terminated as this bean closed, after which its executor is shut down.
+     */
+    private boolean terminated;
+    /**
      * How long a call waits for the next generation, and a stopping generation for its calls.
      */
     private volatile Duration timeout = GrpcServerConfiguration.DEFAULT_AWAIT_TERMINATION;
@@ -220,11 +224,11 @@ final class DevelopmentGrpcServer {
             Generation replaced = current.get();
             if (replaced != null && replaced != generation) {
                 // replaced in place: its calls in flight finish on it, and are drained with the generation that stops
-                replacedGenerations.removeIf(Generation::isIdle);
-                if (!replaced.isIdle()) {
-                    replacedGenerations.add(replaced);
-                }
+                replacedGenerations.add(replaced);
             }
+            // one that has no call left is retired at once, so that a call that looked its method up on it before it
+            // was replaced is refused rather than left running once it is no longer tracked here
+            replacedGenerations.removeIf(Generation::retireIfIdle);
             current.set(generation);
             lock.notifyAll();
         }
@@ -296,13 +300,18 @@ final class DevelopmentGrpcServer {
      */
     @PreDestroy
     void close() {
-        ExecutorService hold;
         synchronized (lock) {
             closed = true;
+        }
+        // the callbacks of the shutdown still run on the executor of this bean, which is shut down once the server
+        // terminated
+        release();
+        ExecutorService hold;
+        synchronized (lock) {
+            terminated = true;
             hold = holdExecutor;
             holdExecutor = null;
         }
-        release();
         if (hold != null) {
             hold.shutdown();
         }
@@ -369,8 +378,12 @@ final class DevelopmentGrpcServer {
 
     private Executor holdExecutor() {
         synchronized (lock) {
+            if (terminated) {
+                // a task the server still hands over once it terminated, run where it is handed over
+                return Runnable::run;
+            }
             ExecutorService hold = holdExecutor;
-            if (hold == null || closed) {
+            if (hold == null) {
                 hold = Executors.newCachedThreadPool(runnable -> {
                     Thread thread = new Thread(runnable, "grpc-dev-hold-" + holdThreads.incrementAndGet());
                     thread.setDaemon(true);
@@ -378,9 +391,7 @@ final class DevelopmentGrpcServer {
                     thread.setContextClassLoader(DevelopmentGrpcServer.class.getClassLoader());
                     return thread;
                 });
-                if (!closed) {
-                    holdExecutor = hold;
-                }
+                holdExecutor = hold;
             }
             return hold;
         }
@@ -425,6 +436,19 @@ final class DevelopmentGrpcServer {
         private final Map<String, ServerMethodDefinition<?, ?>> methods = new LinkedHashMap<>();
         private final Executor executor;
         private final Set<TrackedCall<?, ?>> calls = ConcurrentHashMap.newKeySet();
+        /**
+         * Guards the registration of a call against the retirement of the generation.
+         */
+        private final Object callLock = new Object();
+        /**
+         * Whether the calls of the generation were retired, guarded by {@link #callLock}.
+         */
+        private boolean retired;
+        /**
+         * The calls whose method was looked up on the generation, and that are not tracked yet, guarded by
+         * {@link #callLock}: a stopping generation waits for them as it does for those it tracks.
+         */
+        private int reserved;
 
         /**
          * @param services The services
@@ -448,8 +472,19 @@ final class DevelopmentGrpcServer {
 
         @Override
         public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers, ServerCallHandler<Q, R> next) {
-            TrackedCall<Q, R> tracked = new TrackedCall<>(call, calls);
-            calls.add(tracked);
+            TrackedCall<Q, R> tracked = new TrackedCall<>(call);
+            synchronized (callLock) {
+                if (reserved > 0) {
+                    reserved--;
+                }
+                if (retired) {
+                    // looked up on this generation before it stopped, and not started before its calls were drained
+                    // and retired: its services may be destroyed, so the call is not started on them
+                    call.close(Status.UNAVAILABLE.withDescription("The application restarted"), new Metadata());
+                    return new ServerCall.Listener<>() { };
+                }
+                calls.add(tracked);
+            }
             ServerCall.Listener<Q> listener;
             try {
                 listener = next.startCall(tracked, headers);
@@ -457,34 +492,78 @@ final class DevelopmentGrpcServer {
                 calls.remove(tracked);
                 throw e;
             }
+            // the call stays tracked until the application has handled its end, so that a stopping generation waits
+            // for that code too
             return new ForwardingServerCallListener.SimpleForwardingServerCallListener<>(listener) {
                 @Override
                 public void onComplete() {
-                    calls.remove(tracked);
-                    super.onComplete();
+                    try {
+                        super.onComplete();
+                    } finally {
+                        calls.remove(tracked);
+                    }
                 }
 
                 @Override
                 public void onCancel() {
-                    calls.remove(tracked);
-                    super.onCancel();
+                    try {
+                        super.onCancel();
+                    } finally {
+                        calls.remove(tracked);
+                    }
                 }
             };
         }
 
         /**
-         * Whether no call of the generation is running.
+         * Reserves a call whose method was looked up on the generation, until it is tracked.
+         *
+         * @return False when the generation was retired: the call is served by the next one
          */
-        boolean isIdle() {
-            return calls.isEmpty();
+        boolean reserve() {
+            synchronized (callLock) {
+                if (retired) {
+                    return false;
+                }
+                reserved++;
+                return true;
+            }
         }
 
         /**
-         * Closes the calls still running once the generation was waited for.
+         * Whether no call of the generation is running, or about to.
+         */
+        boolean isIdle() {
+            synchronized (callLock) {
+                return calls.isEmpty() && reserved == 0;
+            }
+        }
+
+        /**
+         * Retires the generation if no call of it is running, or about to.
+         *
+         * @return Whether it was retired
+         */
+        boolean retireIfIdle() {
+            synchronized (callLock) {
+                if (calls.isEmpty() && reserved == 0) {
+                    retired = true;
+                }
+                return retired;
+            }
+        }
+
+        /**
+         * Closes the calls still running once the generation was waited for. A call admitted from now on is refused.
          */
         void retireCalls(Duration timeout) {
-            List<TrackedCall<?, ?>> remaining = new ArrayList<>(calls);
-            calls.clear();
+            List<TrackedCall<?, ?>> remaining;
+            synchronized (callLock) {
+                retired = true;
+                reserved = 0;
+                remaining = new ArrayList<>(calls);
+                calls.clear();
+            }
             if (!remaining.isEmpty()) {
                 LOG.debug("Closing {} gRPC call(s) of the stopping generation still running after {} ms", remaining.size(), timeout.toMillis());
             }
@@ -502,12 +581,10 @@ final class DevelopmentGrpcServer {
      * @param <R> The response type
      */
     private static final class TrackedCall<Q, R> extends ForwardingServerCall.SimpleForwardingServerCall<Q, R> {
-        private final Set<TrackedCall<?, ?>> calls;
         private boolean closed;
 
-        TrackedCall(ServerCall<Q, R> delegate, Set<TrackedCall<?, ?>> calls) {
+        TrackedCall(ServerCall<Q, R> delegate) {
             super(delegate);
-            this.calls = calls;
         }
 
         @Override
@@ -534,8 +611,8 @@ final class DevelopmentGrpcServer {
         @Override
         public synchronized void close(Status status, Metadata trailers) {
             if (!closed) {
+                // still tracked: gRPC delivers onComplete or onCancel after the close, and the call ends with it
                 closed = true;
-                calls.remove(this);
                 super.close(status, trailers);
             }
         }
@@ -581,11 +658,18 @@ final class DevelopmentGrpcServer {
             if (!awaitAdmission()) {
                 return unavailable(methodName, "The application is reloading and did not finish in time; retry shortly");
             }
-            Generation running = awaitGeneration();
-            if (running == null) {
-                return unavailable(methodName, "The application is not running");
+            while (true) {
+                Generation running = awaitGeneration();
+                if (running == null) {
+                    return unavailable(methodName, "The application is not running");
+                }
+                ServerMethodDefinition<?, ?> method = running.methods.get(methodName);
+                if (method == null || running.reserve()) {
+                    // reserved, the call is waited for as the generation stops, until it starts on it
+                    return method;
+                }
+                // retired as the method was looked up: no longer the running generation, the next one serves the call
             }
-            return running.methods.get(methodName);
         }
 
         private ServerMethodDefinition<InputStream, InputStream> unavailable(String methodName, String description) {
@@ -616,7 +700,12 @@ final class DevelopmentGrpcServer {
                     // the executor of a stopping generation
                 }
             }
-            holdExecutor().execute(task);
+            try {
+                holdExecutor().execute(task);
+            } catch (RejectedExecutionException e) {
+                // handed over as this bean shut its executor down
+                task.run();
+            }
         }
     }
 }

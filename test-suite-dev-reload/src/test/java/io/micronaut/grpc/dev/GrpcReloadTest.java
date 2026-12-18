@@ -24,18 +24,23 @@ import io.grpc.Status;
 import io.grpc.netty.NettyChannelBuilder;
 import io.grpc.stub.ClientCalls;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.env.PropertySource;
 import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
 import io.micronaut.context.reload.ReloadStrategy;
+import io.micronaut.context.watch.ReloadingConfigurationWatcher;
 import io.micronaut.core.io.socket.SocketUtils;
 import io.micronaut.dev.tck.ReloadHarness;
 import io.micronaut.dev.tck.ReloadTck;
 import io.micronaut.grpc.server.GrpcEmbeddedServer;
+import io.micronaut.runtime.context.scope.refresh.ConfigurationRefresher;
+import io.micronaut.runtime.context.scope.refresh.RefreshResult;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
@@ -46,11 +51,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -366,19 +374,27 @@ class GrpcReloadTest {
 
     @Test
     void aTransportFilterOfTheApplicationKeepsTheServerFromBeingRetained() throws Exception {
-        assertServerNotRetained("example.CountingTransportFilter", TRANSPORT_FILTER);
+        assertServerNotRetained(Map.of(), "example.CountingTransportFilter", TRANSPORT_FILTER);
     }
 
     @Test
     void aListenerOfTheServerBuilderInTheApplicationKeepsTheServerFromBeingRetained() throws Exception {
-        assertServerNotRetained("example.BuilderListener", BUILDER_LISTENER);
+        assertServerNotRetained(Map.of(), "example.BuilderListener", BUILDER_LISTENER);
     }
 
-    private void assertServerNotRetained(String className, String source) throws Exception {
+    @Test
+    void aListenerOfTheServerBuilderInADependencyKeepsTheServerFromBeingRetained() throws Exception {
+        // a class the development runtime keeps across restarts may still leave a bean of the generation on the server
+        assertServerNotRetained(Map.of(DependencyServerBuilderListener.ENABLED, "true"), null, null);
+    }
+
+    private void assertServerNotRetained(Map<String, String> extra, String className, String source) throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
-            properties(harness, port, Map.of());
+            properties(harness, port, extra);
             harness.source("example.EchoService", SERVICE.formatted("first"));
-            harness.source(className, source);
+            if (className != null) {
+                harness.source(className, source);
+            }
             harness.start();
             assertEquals("first hello", call("hello"));
             Server[] firstServer = {harness.context().getBean(GrpcEmbeddedServer.class).getServer()};
@@ -440,11 +456,23 @@ class GrpcReloadTest {
 
     @Test
     void aListenerOfTheChannelBuilderInTheApplicationKeepsTheChannelFromBeingRetained() throws Exception {
+        assertChannelNotRetained(Map.of(), "example.ChannelBuilderListener", CHANNEL_BUILDER_LISTENER);
+    }
+
+    @Test
+    void aListenerOfTheChannelBuilderInADependencyKeepsTheChannelFromBeingRetained() throws Exception {
+        // a class the development runtime keeps across restarts may still leave a bean of the generation on the channel
+        assertChannelNotRetained(Map.of(DependencyChannelBuilderListener.ENABLED, "true"), null, null);
+    }
+
+    private void assertChannelNotRetained(Map<String, String> extra, String className, String source) throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
-            properties(harness, port, Map.of());
+            properties(harness, port, extra);
             harness.source("example.EchoService", SERVICE.formatted("first"));
             harness.source("example.EchoClient", CLIENT.formatted("first"));
-            harness.source("example.ChannelBuilderListener", CHANNEL_BUILDER_LISTENER);
+            if (className != null) {
+                harness.source(className, source);
+            }
             harness.start();
             assertEquals("first:first app", callThroughApplication(harness.context(), "app"));
             ManagedChannel[] firstChannel = {applicationChannel(harness.context())};
@@ -453,7 +481,7 @@ class GrpcReloadTest {
             harness.reload();
             assertEquals(2, harness.generation());
 
-            // the channel was built through the listener of the stopped generation: it is not kept
+            // the channel was built through a listener, which may have left a bean of the stopped generation on it
             assertNotSame(firstChannel[0], applicationChannel(harness.context()));
             assertTrue(firstChannel[0].isShutdown(), "the channel that was not kept is shut down");
             assertEquals("second:first app", callThroughApplication(harness.context(), "app"));
@@ -466,6 +494,7 @@ class GrpcReloadTest {
     @Test
     void aChannelToAnAddressIsKeptAndOneTheNextGenerationNoLongerUsesIsShutDown() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            // configured with an address and no target, so that the calls only succeed through the address
             properties(harness, port, Map.of("grpc.channels.echo.address", "localhost:" + port));
             harness.source("example.EchoService", SERVICE.formatted("first"));
             harness.source("example.EchoClient", CLIENT.formatted("first"));
@@ -509,17 +538,19 @@ class GrpcReloadTest {
             StreamRecorder stream = openStream();
             awaitTrue("the stream is open", () -> stream.messages.contains("first hello"));
 
+            AtomicReference<?> serving = serving(harness.context());
+            AtomicBoolean reloaded = new AtomicBoolean();
+
             harness.source("example.EchoService", SERVICE.formatted("second"));
-            // a call made while the stopping generation waits for the stream waits for the next generation
+            // a call made while the stopping generation waits for the stream waits for the next generation: it is made
+            // once the kept server no longer serves the stopping generation, and before the reload finished
             CompletableFuture<String> during = CompletableFuture.supplyAsync(() -> {
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                }
+                awaitUnchecked("the stopping generation drains its calls", () -> serving.get() == null || reloaded.get());
+                assertFalse(reloaded.get(), "the call is made while the stopping generation drains its calls");
                 return call("hello");
             });
             harness.reload();
+            reloaded.set(true);
             assertEquals(2, harness.generation());
 
             // the stream the stopped generation served could not finish within the drain: it is closed, so that
@@ -581,6 +612,136 @@ class GrpcReloadTest {
         }
     }
 
+    @Test
+    void aServiceChangedInPlaceIsServedByANewServerWhenTheServerIsNotRetained() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.CountingTransportFilter", TRANSPORT_FILTER);
+            harness.start();
+            assertEquals("first hello", call("hello"));
+            Object service = bean(harness.context(), "example.EchoService");
+            Server[] firstServer = {harness.context().getBean(GrpcEmbeddedServer.class).getServer()};
+
+            changedInPlace(harness, "example.EchoService");
+
+            // the server of the generation is shut down with the embedded server, and a new one serves the recreated
+            // service on the same port
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertNotSame(service, bean(harness.context(), "example.EchoService"), "the service bean is recreated");
+            GrpcEmbeddedServer embedded = harness.context().getBean(GrpcEmbeddedServer.class);
+            assertTrue(embedded.isRunning(), "the embedded server is started again");
+            assertNotSame(firstServer[0], embedded.getServer());
+            assertTrue(firstServer[0].isShutdown(), "the server of the replaced embedded server is shut down");
+            assertEquals(port, embedded.getPort());
+            closeChannel();
+            channel = null;
+            assertEquals("first hello", call("hello"));
+            service = null;
+            firstServer[0] = null;
+            embedded = null;
+        }
+    }
+
+    @Test
+    void aServiceThatCannotBeRecreatedInPlaceIsNoLongerServed() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first").replace(
+                "    @Override\n    public ServerServiceDefinition bindService() {",
+                """
+                    public EchoService(@io.micronaut.context.annotation.Value("${echo.fail:false}") boolean fail) {
+                        if (fail) {
+                            throw new IllegalStateException("The replacement cannot be created");
+                        }
+                    }
+
+                    @Override
+                    public ServerServiceDefinition bindService() {"""));
+            harness.start();
+            assertEquals("first hello", call("hello"));
+            StreamRecorder stream = openStream();
+            awaitTrue("the stream is open", () -> stream.messages.contains("first hello"));
+            AtomicReference<?> serving = serving(harness.context());
+
+            // the replacement fails as it is created: the failure is reported by the context, which goes on
+            harness.context().getEnvironment().addPropertySource(PropertySource.of("failing", Map.of("echo.fail", "true")));
+            changedInPlace(harness, "example.EchoService");
+
+            // the kept server no longer serves the services of the generation, which may be destroyed, and the stream
+            // they served is closed once drained
+            assertEquals(1, harness.generation(), "the application did not restart");
+            assertNull(serving.get(), "the kept server serves no generation");
+            assertEquals(Status.Code.UNAVAILABLE, stream.closed.get(30, TimeUnit.SECONDS).getCode());
+
+            // a restart serves the next generation on the kept server
+            harness.source("example.EchoService", SERVICE.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            assertEquals("second hello", call("hello"));
+            serving = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
+    void aFullRefreshThatChangesTheConfigurationReleasesTheServerAndTheChannel() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            assertEquals("first:first app", callThroughApplication(harness.context(), "app"));
+            ApplicationContext context = harness.context();
+            ConfigurationRefresher refresher = context.getBean(ConfigurationRefresher.class);
+
+            // a full refresh that leaves the configuration as it was keeps what is retained
+            assertEquals(0, restartsRequested(refresher.refreshAll()));
+
+            // one that changes the configuration of the channels releases them, and leaves the server: the channels
+            // watch grpc.client and grpc.channels, and each watch asks for a restart
+            context.getEnvironment().addPropertySource(PropertySource.of("channels",
+                Map.of("grpc.channels.echo.max-inbound-message-size", "1048576")));
+            long channels = restartsRequested(refresher.refreshAll());
+            assertTrue(channels > 0, "the channels ask for a restart");
+
+            // one that changes the configuration of the server releases it too
+            context.getEnvironment().addPropertySource(PropertySource.of("server",
+                Map.of("grpc.server.max-inbound-message-size", "1048576")));
+            assertEquals(channels + 1, restartsRequested(refresher.refreshAll()), "the server asks for a restart as well");
+            context = null;
+            refresher = null;
+        }
+    }
+
+    private static long restartsRequested(RefreshResult result) {
+        return result.outcomes().stream().filter(outcome -> outcome == ReloadingConfigurationWatcher.Outcome.REQUIRES_RESTART).count();
+    }
+
+    /**
+     * The generation the kept server serves, as the development runtime holds it.
+     */
+    private static AtomicReference<?> serving(ApplicationContext context) {
+        Object holder = bean(context, SERVER_HOLDER);
+        try {
+            Field current = holder.getClass().getDeclaredField("current");
+            current.setAccessible(true);
+            return (AtomicReference<?>) current.get(holder);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot read the generation " + holder + " serves", e);
+        }
+    }
+
+    private static void awaitUnchecked(String what, BooleanSupplier condition) {
+        try {
+            awaitTrue(what, condition);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError("Interrupted waiting until " + what, e);
+        }
+    }
+
     private StreamRecorder openStream() {
         StreamRecorder stream = new StreamRecorder();
         ClientCall<String, String> call = channel().newCall(Echo.STREAM, CallOptions.DEFAULT);
@@ -626,6 +787,10 @@ class GrpcReloadTest {
         properties.put("grpc.channels.echo.target", "dns:///localhost:" + port);
         properties.put("grpc.channels.echo.plaintext", "true");
         properties.putAll(extra);
+        if (extra.containsKey("grpc.channels.echo.address")) {
+            // a channel to an address has no target, which the builder would prefer
+            properties.remove("grpc.channels.echo.target");
+        }
         return properties;
     }
 

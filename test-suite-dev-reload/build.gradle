@@ -1,4 +1,5 @@
 plugins {
+    id "java"
     id "io.micronaut.build.internal.grpc-base"
     id "io.micronaut.build.internal.java-base"
     // reports the coverage of the reload tests, which exercise the development mode classes of the runtime modules
@@ -16,8 +17,13 @@ dependencies {
     testImplementation(mn.micronaut.dev.tck)
     // the reload harness compiles the application under test with the processors on the test classpath
     testImplementation(mn.micronaut.inject.java)
+    // the listeners of the builders that stand for those of a dependency are beans of the test classpath
+    testAnnotationProcessor(platform(mn.micronaut.core.bom))
+    testAnnotationProcessor(mn.micronaut.inject.java)
     testImplementation(libs.grpc.netty)
     testImplementation(mnTest.junit.jupiter.api)
+    // converts the address of a channel, as an application with an HTTP server or client does
+    testRuntimeOnly(mn.micronaut.http)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(mnLogging.logback.classic)

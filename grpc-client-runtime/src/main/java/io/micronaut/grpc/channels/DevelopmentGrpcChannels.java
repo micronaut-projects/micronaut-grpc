@@ -62,7 +62,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * the next generation's clients call on connections that are already open. A channel is built once, by the factory of
  * the first generation that asks for it, with an executor that runs each callback on the executor of the running
  * generation, so that it holds nothing of a generation: the factory only keeps a channel here when no interceptor is
- * applied to it, nothing of the application customizes its builder, and its name resolver is not a bean of the
+ * applied to it, no listener customizes its builder, and its name resolver is not a bean of the
  * context or a class of the application.
  *
  * <p>Retained across restarts until a change under {@value GrpcDefaultManagedChannelConfiguration#PREFIX} or
@@ -80,6 +80,12 @@ import java.util.concurrent.atomic.AtomicReference;
 final class DevelopmentGrpcChannels {
 
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentGrpcChannels.class);
+    /**
+     * The listeners of the channel builder known to leave nothing of a generation on a channel: the one of service
+     * discovery customizes nothing, and only makes sure its name resolver is registered, which keeps the channel from
+     * being retained in its own right.
+     */
+    private static final Set<String> SURVIVING_LISTENERS = Set.of("io.micronaut.grpc.discovery.GrpcNameResolverProvider$ManagedChannelBuilderListener");
 
     private final Map<String, ManagedChannel> channels = new LinkedHashMap<>();
     private final Set<String> claimed = new HashSet<>();
@@ -88,6 +94,10 @@ final class DevelopmentGrpcChannels {
     private final AtomicReference<@Nullable Executor> current = new AtomicReference<>();
     private @Nullable ExecutorService holdExecutor;
     private boolean closed;
+    /**
+     * Whether the channels terminated as this bean closed, after which its executor is shut down.
+     */
+    private boolean terminated;
 
     /**
      * Created once, as the first generation starts, and kept from then on.
@@ -127,14 +137,17 @@ final class DevelopmentGrpcChannels {
 
     /**
      * A change of the configuration of the channels restarts the application while channels are kept, so that the
-     * restart releases them and the next generation builds them from it. The watch belongs to the context.
+     * restart releases them and the next generation builds them from it. A full refresh, which does not say what
+     * changed, does so when the configuration of the channels is no longer the one the generation started with. The
+     * watch belongs to the context.
      */
     private void watchConfiguration(ApplicationContext context) {
         if (!(context instanceof WatchableBeanContext watchable)) {
             return;
         }
+        Map<String, Map<String, Object>> started = configurationOf(context);
         ReloadingConfigurationWatcher watcher = change -> {
-            if (change.initial() || change.all() || isEmpty()) {
+            if (change.initial() || isEmpty() || change.all() && started.equals(configurationOf(context))) {
                 return ReloadingConfigurationWatcher.Outcome.IGNORED;
             }
             return ReloadingConfigurationWatcher.Outcome.REQUIRES_RESTART;
@@ -143,13 +156,23 @@ final class DevelopmentGrpcChannels {
         watchable.configuration(GrpcManagedChannelConfiguration.PREFIX).watchReloading(watcher);
     }
 
+    /**
+     * The configuration of the channels, as the environment resolves it now.
+     */
+    private static Map<String, Map<String, Object>> configurationOf(ApplicationContext context) {
+        return Map.of(
+            GrpcDefaultManagedChannelConfiguration.PREFIX, new LinkedHashMap<>(context.getEnvironment().getProperties(GrpcDefaultManagedChannelConfiguration.PREFIX)),
+            GrpcManagedChannelConfiguration.PREFIX, new LinkedHashMap<>(context.getEnvironment().getProperties(GrpcManagedChannelConfiguration.PREFIX))
+        );
+    }
+
     private synchronized boolean isEmpty() {
         return channels.isEmpty();
     }
 
     /**
      * Why a channel cannot be kept, if it cannot: an interceptor, which is a bean of the generation, would be applied
-     * to it; a listener of the application would customize its builder; or its name resolver is a bean of the
+     * to it; a listener would customize its builder; or its name resolver is a bean of the
      * generation, such as the one of service discovery, or a class of the application.
      */
     private static @Nullable String refusal(ApplicationContext context, String target) {
@@ -158,9 +181,11 @@ final class DevelopmentGrpcChannels {
         }
         for (BeanDefinition<BeanCreatedEventListener> definition : context.getBeanDefinitions(BeanCreatedEventListener.class)) {
             List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
+            // a listener, of the application or of a dependency, may leave on the channel what refers to a bean of
+            // the generation, such as an interceptor or an executor
             if (!arguments.isEmpty() && arguments.get(0).getType().isAssignableFrom(NettyChannelBuilder.class)
-                && isApplicationClass(definition.getBeanType())) {
-                return "the application listens to the creation of the channel builder in " + definition.getBeanType().getName();
+                && !SURVIVING_LISTENERS.contains(definition.getBeanType().getName())) {
+                return "a listener customizes the channel builder in " + definition.getBeanType().getName();
             }
         }
         if (!context.getBeansOfType(NameResolverProvider.class).isEmpty()) {
@@ -252,18 +277,29 @@ final class DevelopmentGrpcChannels {
         // built on a thread of this bean: gRPC keeps the stack the channel was built from, as its allocation site, for
         // as long as the channel lives, and a stack through the application's classes would keep its generation
         ManagedChannel channel = CompletableFuture.supplyAsync(builder::build, holdExecutor()).join();
-        ManagedChannel previous;
+        ManagedChannel unused;
+        ManagedChannel kept;
         synchronized (this) {
             if (closed) {
                 return channel;
             }
-            previous = channels.put(key, channel);
+            ManagedChannel existing = channels.get(key);
+            if (existing != null && !existing.isShutdown()) {
+                // built for the same key at the same time, such as for a Channel and a ManagedChannel injected under
+                // the same name: every caller gets the channel kept first, and the other is shut down
+                kept = existing;
+                unused = channel;
+            } else {
+                channels.put(key, channel);
+                kept = channel;
+                unused = existing;
+            }
             claimed.add(key);
         }
-        if (previous != null) {
-            previous.shutdown();
+        if (unused != null) {
+            unused.shutdown();
         }
-        return channel;
+        return kept;
     }
 
     /**
@@ -319,9 +355,9 @@ final class DevelopmentGrpcChannels {
             closed = true;
             released = new ArrayList<>(channels.values());
             channels.clear();
-            hold = holdExecutor;
-            holdExecutor = null;
         }
+        // the callbacks of the shutdown still run on the executor of this bean, which is shut down once the channels
+        // terminated
         for (ManagedChannel channel : released) {
             try {
                 if (!channel.shutdown().awaitTermination(1, TimeUnit.SECONDS)) {
@@ -332,12 +368,21 @@ final class DevelopmentGrpcChannels {
                 Thread.currentThread().interrupt();
             }
         }
+        synchronized (this) {
+            terminated = true;
+            hold = holdExecutor;
+            holdExecutor = null;
+        }
         if (hold != null) {
             hold.shutdown();
         }
     }
 
     private synchronized Executor holdExecutor() {
+        if (terminated) {
+            // a callback a channel still hands over once it terminated, run where it is handed over
+            return Runnable::run;
+        }
         ExecutorService hold = holdExecutor;
         if (hold == null) {
             hold = Executors.newCachedThreadPool(runnable -> {
@@ -347,9 +392,7 @@ final class DevelopmentGrpcChannels {
                 thread.setContextClassLoader(DevelopmentGrpcChannels.class.getClassLoader());
                 return thread;
             });
-            if (!closed) {
-                holdExecutor = hold;
-            }
+            holdExecutor = hold;
         }
         return hold;
     }
@@ -400,7 +443,12 @@ final class DevelopmentGrpcChannels {
                     // the executor of a stopping generation
                 }
             }
-            holdExecutor().execute(task);
+            try {
+                holdExecutor().execute(task);
+            } catch (RejectedExecutionException e) {
+                // handed over as this bean shut its executor down
+                task.run();
+            }
         }
     }
 }
