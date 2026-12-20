@@ -614,7 +614,7 @@ class GrpcReloadTest {
     }
 
     @Test
-    void aServiceChangedInPlaceRestartsTheApplicationWhenTheServerIsNotRetained() throws Exception {
+    void aServiceChangedInPlaceHasItsRecreationRefusedForARestartWhenTheServerIsNotRetained() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             properties(harness, port, Map.of());
             harness.source("example.EchoService", SERVICE.formatted("first"));
