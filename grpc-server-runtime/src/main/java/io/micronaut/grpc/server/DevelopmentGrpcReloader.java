@@ -87,8 +87,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * again on the kept server. The services replaced keep serving until then, and the calls in flight on them
  * finish on them, or are closed with those of the generation when it stops. Should the recreation fail, the kept
  * server stops serving the services it replaced, which may be destroyed, and their calls are drained, until a restart
- * starts the next generation. When the server is not kept, the embedded server is stopped, which shuts its server down,
- * and a new one is created and started with the recreated beans.</p>
+ * starts the next generation. When the server is not kept, the context refuses to recreate the beans its running
+ * embedded server received, and the development runtime restarts the application instead; a context that cannot
+ * recreate beans leaves the embedded server as it is.</p>
  *
  * <p>A change of configuration under {@value GrpcServerConfiguration#PREFIX} restarts the application while the server
  * is kept, so that the server is built again from it; so does a full refresh that leaves that configuration other than
@@ -309,12 +310,22 @@ final class DevelopmentGrpcReloader {
         if (beans.isEmpty()) {
             return;
         }
+        if (!(beanContext instanceof WatchableBeanContext context) || !context.isRecreateSupported()) {
+            // the context recreates nothing: the embedded server is left as it is
+            return;
+        }
         LOG.debug("Recreating the gRPC services and interceptors of the changed classes {}", changed);
+        if (!adopted) {
+            // the server is the generation's own: the context refuses to recreate the beans its running embedded
+            // server received, since that would stop the application, and the development runtime restarts it instead
+            beans.forEach(context::recreate);
+            return;
+        }
         DevelopmentGrpcServer.Generation serving = generation.get();
         replacingInPlace = true;
         try {
-            boolean running = beanContext instanceof WatchableBeanContext context && recreate(context, beans);
-            restartEmbeddedServer(running);
+            recreate(context, beans);
+            serveCurrent();
         } catch (RuntimeException | Error e) {
             // the services the kept server served may be destroyed: it no longer serves them, and their calls are
             // drained, until a restart starts the next generation
@@ -349,48 +360,19 @@ final class DevelopmentGrpcReloader {
     }
 
     /**
-     * Recreates the beans, the embedded server stopped first.
-     *
-     * @return Whether an embedded server was running
+     * Recreates the beans, the embedded server of the kept server stopped first.
      */
-    private boolean recreate(WatchableBeanContext context, List<Object> beans) {
+    private void recreate(WatchableBeanContext context, List<Object> beans) {
         // the context refuses to destroy a running embedded server with the beans it received, since that would stop
-        // the application: stopped first, it leaves the kept server serving the generation, or shuts the server of
-        // the generation down, and it is created and started again by restartEmbeddedServer
-        boolean running = false;
+        // the application: stopped first, it leaves the kept server serving the generation, and it is created and
+        // started again by serveCurrent
         for (BeanRegistration<GrpcEmbeddedServer> registration : beanContext.getActiveBeanRegistrations(GrpcEmbeddedServer.class)) {
-            GrpcEmbeddedServer embedded = registration.bean();
-            if (embedded.isRunning()) {
-                running = true;
-                embedded.stop();
-            }
+            registration.bean().stop();
         }
         for (Object bean : beans) {
             // false for a bean destroyed with one recreated before it: the context creates it again on request
             context.recreate(bean);
         }
-        return running;
-    }
-
-    /**
-     * Starts the embedded server again once beans were recreated in place: created again with the beans it received,
-     * on the kept server, or on a server of its own when the server is not kept.
-     *
-     * @param running Whether the embedded server ran before the beans were recreated
-     */
-    private void restartEmbeddedServer(boolean running) {
-        if (adopted) {
-            serveCurrent();
-            return;
-        }
-        if (!running) {
-            return;
-        }
-        beanContext.findBean(GrpcEmbeddedServer.class).ifPresent(embedded -> {
-            if (!embedded.isRunning()) {
-                embedded.start();
-            }
-        });
     }
 
     /**

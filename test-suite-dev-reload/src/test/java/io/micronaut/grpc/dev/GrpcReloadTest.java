@@ -24,6 +24,7 @@ import io.grpc.Status;
 import io.grpc.netty.NettyChannelBuilder;
 import io.grpc.stub.ClientCalls;
 import io.micronaut.context.ApplicationContext;
+import io.micronaut.context.DefaultBeanContext;
 import io.micronaut.context.env.PropertySource;
 import io.micronaut.context.reload.ClassChange;
 import io.micronaut.context.reload.ClassChangeEvent;
@@ -613,34 +614,41 @@ class GrpcReloadTest {
     }
 
     @Test
-    void aServiceChangedInPlaceIsServedByANewServerWhenTheServerIsNotRetained() throws Exception {
+    void aServiceChangedInPlaceRestartsTheApplicationWhenTheServerIsNotRetained() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             properties(harness, port, Map.of());
             harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.CountingInterceptor", SERVER_INTERCEPTOR.formatted("first"));
             harness.source("example.CountingTransportFilter", TRANSPORT_FILTER);
             harness.start();
             assertEquals("first hello", call("hello"));
             Object service = bean(harness.context(), "example.EchoService");
-            Server[] firstServer = {harness.context().getBean(GrpcEmbeddedServer.class).getServer()};
+            GrpcEmbeddedServer embedded = harness.context().getBean(GrpcEmbeddedServer.class);
+            Server[] server = {embedded.getServer()};
+            long refused = refusedRecreations(harness.context());
 
             changedInPlace(harness, "example.EchoService");
 
-            // the server of the generation is shut down with the embedded server, and a new one serves the recreated
-            // service on the same port
-            assertEquals(1, harness.generation(), "the application did not restart");
-            assertNotSame(service, bean(harness.context(), "example.EchoService"), "the service bean is recreated");
-            GrpcEmbeddedServer embedded = harness.context().getBean(GrpcEmbeddedServer.class);
-            assertTrue(embedded.isRunning(), "the embedded server is started again");
-            assertNotSame(firstServer[0], embedded.getServer());
-            assertTrue(firstServer[0].isShutdown(), "the server of the replaced embedded server is shut down");
-            assertEquals(port, embedded.getPort());
-            closeChannel();
-            channel = null;
+            // the server is the generation's own: the recreation of the service its running embedded server received
+            // is refused, and counted for the development runtime, which restarts the application instead; nothing
+            // is stopped or built again meanwhile
+            assertTrue(refusedRecreations(harness.context()) > refused, "the recreation is refused, for a restart");
+            assertSame(service, bean(harness.context(), "example.EchoService"), "the running service is kept");
+            assertSame(embedded, harness.context().getBean(GrpcEmbeddedServer.class));
+            assertTrue(embedded.isRunning(), "the embedded server still runs");
+            assertSame(server[0], embedded.getServer());
+            assertFalse(server[0].isShutdown(), "the server of the generation still serves");
             assertEquals("first hello", call("hello"));
+            // the interceptor was applied to the server once
+            assertEquals(List.of("first Unary", "first Unary"), received(harness.context(), "example.CountingInterceptor"));
             service = null;
-            firstServer[0] = null;
             embedded = null;
+            server[0] = null;
         }
+    }
+
+    private static long refusedRecreations(ApplicationContext context) {
+        return ((DefaultBeanContext) context).refusedRecreations();
     }
 
     @Test
