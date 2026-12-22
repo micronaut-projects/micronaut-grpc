@@ -2,10 +2,6 @@ plugins {
     id "io.micronaut.build.internal.parent"
 }
 
-repositories {
-    mavenCentral()
-}
-
 configurations.all {
     resolutionStrategy {
         preferProjectModules()
@@ -62,4 +58,11 @@ tasks.register("generateGuideVersionAttributes") {
 
 tasks.matching { it.name in ["publishGuide", "docs"] }.configureEach {
     dependsOn(tasks.named("generateGuideVersionAttributes"))
+}
+
+subprojects {
+    // The build plugin downloads the metadata of the previous release from Maven Central itself, not through the repositories
+    tasks.withType(io.micronaut.build.compat.FindBaselineTask).configureEach {
+        baseRepository = providers.gradleProperty('mavenCentralMirrorUrl').map { it.replaceAll('/+$', '') }
+    }
 }
