@@ -44,6 +44,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -372,13 +373,19 @@ final class DevelopmentGrpcChannels {
     }
 
     /**
-     * Whether a channel is kept here.
+     * Called as the factory of the channels of a generation closes: ends the generation, and shuts down the channels
+     * the factory built for it alone, whose calls would otherwise keep the generation, and their connections, for as
+     * long as they are left running.
      *
-     * @param channel The channel
-     * @return True if kept
+     * @param generationChannels The channels of the generation, kept here or not
      */
-    synchronized boolean holds(ManagedChannel channel) {
-        return channels.containsValue(channel);
+    void generationEnded(Collection<ManagedChannel> generationChannels) {
+        List<ManagedChannel> own = new ArrayList<>(generationChannels);
+        synchronized (this) {
+            own.removeAll(channels.values());
+        }
+        drain(own);
+        generationEnded();
     }
 
     /**

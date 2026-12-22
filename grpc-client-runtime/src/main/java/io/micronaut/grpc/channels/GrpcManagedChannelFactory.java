@@ -193,11 +193,13 @@ public class GrpcManagedChannelFactory implements AutoCloseable {
     @Override
     @PreDestroy
     public void close() {
+        if (developmentChannels != null) {
+            // shuts down those not kept for the next generation
+            developmentChannels.generationEnded(channels.values());
+            channels.clear();
+            return;
+        }
         for (ManagedChannel channel : channels.values()) {
-            if (developmentChannels != null && developmentChannels.holds(channel)) {
-                // kept for the next generation
-                continue;
-            }
             if (!channel.isShutdown()) {
                 try {
                     channel.shutdown().awaitTermination(1, TimeUnit.SECONDS);
@@ -210,9 +212,6 @@ public class GrpcManagedChannelFactory implements AutoCloseable {
             }
         }
         channels.clear();
-        if (developmentChannels != null) {
-            developmentChannels.generationEnded();
-        }
     }
 
     /**

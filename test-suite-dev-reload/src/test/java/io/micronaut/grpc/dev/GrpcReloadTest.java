@@ -598,10 +598,11 @@ class GrpcReloadTest {
         }
     }
 
-    @Test
-    void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
-        // a server outside the application, which leaves a stream open whatever the generations do
-        Server other = NettyServerBuilder.forPort(0)
+    /**
+     * Starts a server outside the application, whose streams stay open whatever the generations do.
+     */
+    private static Server otherServer(NettyServerBuilder builder) throws IOException {
+        return builder
             .addService(ServerServiceDefinition.builder(Echo.SERVICE)
                 .addMethod(Echo.UNARY, ServerCalls.asyncUnaryCall((request, responses) -> {
                     responses.onNext("other " + request);
@@ -611,6 +612,46 @@ class GrpcReloadTest {
                 .build())
             .build()
             .start();
+    }
+
+    @Test
+    void aStreamLeftOpenOnAChannelThatIsNotRetainedIsCancelledByARestart() throws Exception {
+        Path certificates = Files.createDirectory(project.resolve("certificates"));
+        for (String name : List.of("server.crt", "server.key", "ca.crt")) {
+            certificate(name, certificates.resolve(name));
+        }
+        Server other = otherServer(NettyServerBuilder.forPort(0)
+            .useTransportSecurity(certificates.resolve("server.crt").toFile(), certificates.resolve("server.key").toFile()));
+        try (ReloadHarness harness = ReloadHarness.inDirectory(Files.createDirectory(project.resolve("application")))) {
+            properties(harness, port, Map.of(
+                "grpc.channels.echo.target", "dns:///localhost:" + other.getPort(),
+                "grpc.channels.echo.plaintext", "false",
+                "grpc.channels.echo.ssl.trust-certificates", "file:" + certificates.resolve("ca.crt")
+            ));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            ManagedChannel[] first = {applicationChannel(harness.context())};
+            StreamRecorder stream = openStream(first[0]);
+            awaitTrue("the stream is open", () -> stream.messages.contains("other hello"));
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            awaitTrue("the channel of the stopped generation is terminated", () -> first[0].isTerminated());
+            assertEquals(Status.Code.UNAVAILABLE, stream.closed.get(30, TimeUnit.SECONDS).getCode());
+            assertEquals("second:other app", callThroughApplication(harness.context(), "app"));
+            first[0] = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
+    @Test
+    void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
+        // a server outside the application, which leaves a stream open whatever the generations do
+        Server other = otherServer(NettyServerBuilder.forPort(0));
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             properties(harness, port, Map.of("grpc.channels.echo.target", "dns:///localhost:" + other.getPort()));
             harness.source("example.EchoService", SERVICE.formatted("first"));
