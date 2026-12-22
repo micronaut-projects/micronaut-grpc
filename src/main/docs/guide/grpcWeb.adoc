@@ -19,8 +19,8 @@ include::test-suite-protobuff-json-java/src/main/java/com/example/services/Greet
 
 The same annotation enables both:
 
-- the JSON endpoint at `/grpc-json/{serviceName}/{method}`
-- the gRPC-Web endpoint at `/grpc-web/{serviceName}/{method}`
+- the JSON endpoint at `/grpc-json/{serviceName}/{method}`, with the names of the Java class and method
+- the gRPC-Web endpoint at `/grpc-web/{serviceName}/{method}`, with the names from the proto file
 
 == Endpoint Shape
 
@@ -31,9 +31,12 @@ Unary gRPC-Web requests are served from:
 /grpc-web/{serviceName}/{method}
 ----
 
-For the sample `GreeterService#sayHello` method this becomes:
+The `serviceName` is the fully qualified protobuf service name, including the proto `package`, and the `method` is the method name as written in the proto file.
+These are the names that generated gRPC-Web clients send, so a client only needs the server address and the path prefix.
 
-`http://localhost:8080/grpc-web/GreeterService/sayHello`
+For the `sayHello` method of the `Greeter` service in the `helloworld` package this becomes:
+
+`http://localhost:8080/grpc-web/helloworld.Greeter/sayHello`
 
 The path prefix defaults to `grpc-web` and can be changed with:
 

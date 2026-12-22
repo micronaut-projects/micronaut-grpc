@@ -15,6 +15,13 @@ class HttpRuleTemplateSpec extends Specification {
         '/v1/{name=shelves/*}'                    | '/v1/shelves/s1'                   | [name: 'shelves/s1']
         '/v1/{name=shelves/*}/books/{book}'       | '/v1/shelves/s1/books/b2'          | [name: 'shelves/s1', book: 'b2']
         '/v1/{name=files/**}'                     | '/v1/files/a/b/c.txt'              | [name: 'files/a/b/c.txt']
+        '/v1/{name=files/**}'                     | '/v1/files'                        | [name: 'files']
+        '/v1/{name=files/**}'                     | '/v1/filesystem'                   | null
+        '/v1/{name=files/**}:archive'             | '/v1/files:archive'                | [name: 'files']
+        '/v1/files/**'                            | '/v1/files'                        | [:]
+        '/v1/files/**'                            | '/v1/files/a/b'                    | [:]
+        '/v1/{name=**}'                           | '/v1'                              | [name: '']
+        '/v1/{name=**}'                           | '/v1/a/b'                          | [name: 'a/b']
         '/v1/{book.id}'                           | '/v1/12'                           | ['book.id': '12']
         '/v1/books/{id}:archive'                  | '/v1/books/5:archive'              | [id: '5']
         '/v1/*/books'                             | '/v1/anything/books'               | [:]
@@ -28,6 +35,8 @@ class HttpRuleTemplateSpec extends Specification {
     void "literal length ranks more specific templates first"() {
         expect:
         HttpRuleTemplate.parse('/v1/shelves/special').literalLength() > HttpRuleTemplate.parse('/v1/shelves/{shelf}').literalLength()
+        HttpRuleTemplate.parse('/v1/{name=files/**}').multiSegment()
+        !HttpRuleTemplate.parse('/v1/files').multiSegment()
         HttpRuleTemplate.parse('/v1/{name=shelves/*}').variables() == ['name']
         HttpRuleTemplate.parse('/v1/x').template() == '/v1/x'
     }

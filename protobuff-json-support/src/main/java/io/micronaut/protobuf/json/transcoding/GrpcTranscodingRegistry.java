@@ -90,7 +90,8 @@ final class GrpcTranscodingRegistry implements AutoCloseable {
             collect(definition, found);
         }
         // Prefer the more specific template when several match the same request
-        found.sort(Comparator.comparingInt((TranscodedMethod m) -> m.template().literalLength()).reversed());
+        found.sort(Comparator.comparingInt((TranscodedMethod m) -> m.template().literalLength()).reversed()
+            .thenComparing(m -> m.template().multiSegment()));
         this.methods = List.copyOf(found);
 
         String name = "micronaut-grpc-transcoding-" + UUID.randomUUID();

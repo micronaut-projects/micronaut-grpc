@@ -87,7 +87,7 @@ public final class GrpcWebController {
         try {
             byte[] grpcPayload = decodeRequestBody(requestBody, textEncoded);
             Message requestMessage = grpcProxyService.parseRequestMessage(serviceName, methodName, extractMessage(grpcPayload));
-            List<Message> responses = grpcProxyService.invokeGrpcMethod(serviceName, methodName, requestMessage);
+            List<Message> responses = grpcProxyService.invokeProtobufMethod(serviceName, methodName, requestMessage);
             return response(responses, Status.Code.OK.value(), null, responseContentType);
         } catch (MethodNotFoundException | ServiceNotFoundException e) {
             return response(List.of(), Status.Code.UNIMPLEMENTED.value(), e.getMessage(), responseContentType);

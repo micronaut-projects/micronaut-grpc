@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package org.example.grpc;
+
+option java_package = "org.example.grpc";
+option java_multiple_files = true;
+
+// Method names whose generated Java names follow grpc-java's rules rather than the JavaBeans ones.
+service Naming {
+  rpc URLLookup (NamingRequest) returns (NamingResponse);
+  rpc get_by_id (NamingRequest) returns (NamingResponse);
+  rpc Import (NamingRequest) returns (NamingResponse);
+}
+
+message NamingRequest {
+  string name = 1;
+}
+
+message NamingResponse {
+  string name = 1;
+}

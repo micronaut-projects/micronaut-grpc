@@ -44,16 +44,20 @@ import java.util.regex.Pattern;
 @Internal
 final class HttpRuleTemplate {
 
+    private static final String MULTI_SEGMENT = "**";
+
     private final String template;
     private final Pattern pattern;
     private final List<String> variables;
     private final int literalLength;
+    private final boolean multiSegment;
 
-    private HttpRuleTemplate(String template, Pattern pattern, List<String> variables, int literalLength) {
+    private HttpRuleTemplate(String template, Pattern pattern, List<String> variables, int literalLength, boolean multiSegment) {
         this.template = template;
         this.pattern = pattern;
         this.variables = variables;
         this.literalLength = literalLength;
+        this.multiSegment = multiSegment;
     }
 
     /**
@@ -78,14 +82,14 @@ final class HttpRuleTemplate {
             }
         }
         Builder builder = new Builder(template);
-        StringBuilder regex = new StringBuilder("^/");
-        regex.append(builder.segments(path.substring(1), false));
+        StringBuilder regex = new StringBuilder("^");
+        regex.append(builder.segments(path.substring(1), "/", false));
         if (verb != null) {
             regex.append(Pattern.quote(":" + verb));
             builder.literalLength += verb.length() + 1;
         }
         regex.append('$');
-        return new HttpRuleTemplate(template, Pattern.compile(regex.toString()), List.copyOf(builder.variables), builder.literalLength);
+        return new HttpRuleTemplate(template, Pattern.compile(regex.toString()), List.copyOf(builder.variables), builder.literalLength, builder.multiSegment);
     }
 
     /**
@@ -110,6 +114,14 @@ final class HttpRuleTemplate {
     }
 
     /**
+     * @return Whether the template has a {@code **} wildcard, used to prefer the template without one when several
+     * templates with the same literal length match
+     */
+    boolean multiSegment() {
+        return multiSegment;
+    }
+
+    /**
      * Matches a raw (still percent-encoded) request path.
      *
      * @param rawPath The raw path, without the query string
@@ -122,7 +134,9 @@ final class HttpRuleTemplate {
         }
         Map<String, String> values = new LinkedHashMap<>();
         for (int i = 0; i < variables.size(); i++) {
-            values.put(variables.get(i), percentDecode(matcher.group(i + 1)));
+            // A variable that only holds a '**' matching no segments doesn't take part in the match.
+            String value = matcher.group(i + 1);
+            values.put(variables.get(i), value == null ? "" : percentDecode(value));
         }
         return values;
     }
@@ -176,21 +190,37 @@ final class HttpRuleTemplate {
         private final String template;
         private final List<String> variables = new ArrayList<>();
         private int literalLength;
+        private boolean multiSegment;
 
         Builder(String template) {
             this.template = template;
         }
 
-        String segments(String segments, boolean insideVariable) {
+        /**
+         * @param segments The segments
+         * @param prefix The separator before the first segment
+         * @param insideVariable Whether the segments belong to a variable
+         * @return The regular expression that matches the prefix and the segments
+         */
+        String segments(String segments, String prefix, boolean insideVariable) {
             List<String> parts = split(segments);
             StringBuilder regex = new StringBuilder();
             for (int i = 0; i < parts.size(); i++) {
-                if (i > 0) {
-                    regex.append('/');
+                String part = parts.get(i);
+                String separator = i == 0 ? prefix : "/";
+                String segment = segment(part, i == parts.size() - 1, insideVariable);
+                if (i > 0 && isMultiSegment(part)) {
+                    // '**' matches zero or more segments, and without segments there is no separator either.
+                    regex.append("(?:").append(separator).append(segment).append(")?");
+                } else {
+                    regex.append(separator).append(segment);
                 }
-                regex.append(segment(parts.get(i), i == parts.size() - 1, insideVariable));
             }
             return regex.toString();
+        }
+
+        private static boolean isMultiSegment(String segment) {
+            return segment.equals(MULTI_SEGMENT) || segment.startsWith("{") && segment.endsWith("=" + MULTI_SEGMENT + "}");
         }
 
         private String segment(String segment, boolean last, boolean insideVariable) {
@@ -200,10 +230,11 @@ final class HttpRuleTemplate {
             if (segment.equals("*")) {
                 return "[^/]+";
             }
-            if (segment.equals("**")) {
+            if (segment.equals(MULTI_SEGMENT)) {
                 if (!last) {
                     throw new IllegalArgumentException("'**' must be the last segment in HTTP rule template: " + template);
                 }
+                multiSegment = true;
                 return ".*";
             }
             if (segment.startsWith("{")) {
@@ -228,7 +259,7 @@ final class HttpRuleTemplate {
                 throw new IllegalArgumentException("Invalid variable in HTTP rule template: " + template);
             }
             variables.add(fieldPath);
-            return "(" + segments(inner, true) + ")";
+            return "(" + segments(inner, "", true) + ")";
         }
 
         private static List<String> split(String segments) {

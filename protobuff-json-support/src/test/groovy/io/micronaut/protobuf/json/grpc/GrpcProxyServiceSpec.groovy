@@ -30,10 +30,10 @@ class GrpcProxyServiceSpec extends Specification {
         HelloRequest request = HelloRequest.newBuilder().setName("Micronaut").build()
         ExecutableMethod executableMethod = Mock()
         def registeredMethod = new GrpcServiceRegistry.RegisteredMethod(executableMethod, TEST_DESCRIPTOR)
-        registry.getRegisteredMethod("GreeterService", "sayHello") >> Optional.of(registeredMethod)
+        registry.getRegisteredProtobufMethod("test.GreeterService", "sayHello") >> Optional.of(registeredMethod)
 
         when:
-        def message = grpcProxyService.parseRequestMessage("GreeterService", "sayHello", request.toByteArray())
+        def message = grpcProxyService.parseRequestMessage("test.GreeterService", "sayHello", request.toByteArray())
 
         then:
         message == request
@@ -41,10 +41,10 @@ class GrpcProxyServiceSpec extends Specification {
 
     def "throws MethodNotFoundException when parsing bytes for an unregistered method"() {
         given:
-        registry.getRegisteredMethod("GreeterService", "sayHello") >> Optional.empty()
+        registry.getRegisteredProtobufMethod("test.GreeterService", "sayHello") >> Optional.empty()
 
         when:
-        grpcProxyService.parseRequestMessage("GreeterService", "sayHello", HelloRequest.getDefaultInstance().toByteArray())
+        grpcProxyService.parseRequestMessage("test.GreeterService", "sayHello", HelloRequest.getDefaultInstance().toByteArray())
 
         then:
         def e = thrown(MethodNotFoundException)

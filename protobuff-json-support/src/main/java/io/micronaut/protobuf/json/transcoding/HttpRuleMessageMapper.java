@@ -45,6 +45,25 @@ import java.util.Set;
 final class HttpRuleMessageMapper {
 
     private static final String WHOLE_BODY = "*";
+    /**
+     * The well-known types whose JSON form is, or can be, something other than a JSON object.
+     */
+    private static final Set<String> NON_OBJECT_TYPES = Set.of(
+        "google.protobuf.Timestamp",
+        "google.protobuf.Duration",
+        "google.protobuf.FieldMask",
+        "google.protobuf.Value",
+        "google.protobuf.ListValue",
+        "google.protobuf.BoolValue",
+        "google.protobuf.StringValue",
+        "google.protobuf.BytesValue",
+        "google.protobuf.DoubleValue",
+        "google.protobuf.FloatValue",
+        "google.protobuf.Int32Value",
+        "google.protobuf.Int64Value",
+        "google.protobuf.UInt32Value",
+        "google.protobuf.UInt64Value"
+    );
 
     private final JsonFormat.Parser parser = JsonFormat.parser();
     private final JsonFormat.Printer printer = JsonFormat.printer().omittingInsignificantWhitespace();
@@ -70,6 +89,9 @@ final class HttpRuleMessageMapper {
         String bodySelector = method.body();
         JsonObject json;
         if (WHOLE_BODY.equals(bodySelector)) {
+            if (pathValues.isEmpty() && NON_OBJECT_TYPES.contains(input.getFullName())) {
+                return nonObjectBody(input, body);
+            }
             json = wholeBody(body);
         } else {
             json = new JsonObject();
@@ -97,6 +119,15 @@ final class HttpRuleMessageMapper {
             pathValues.put(fields, variable.getValue());
         }
         return pathValues;
+    }
+
+    private DynamicMessage nonObjectBody(Descriptors.Descriptor input, @Nullable String body) throws InvalidProtocolBufferException {
+        DynamicMessage.Builder builder = DynamicMessage.newBuilder(input);
+        JsonElement parsed = parse(body);
+        if (parsed != null) {
+            parser.merge(parsed.toString(), builder);
+        }
+        return builder.build();
     }
 
     private static JsonObject wholeBody(@Nullable String body) throws InvalidProtocolBufferException {

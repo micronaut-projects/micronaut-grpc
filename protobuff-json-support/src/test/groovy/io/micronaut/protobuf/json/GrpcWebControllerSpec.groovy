@@ -32,7 +32,7 @@ class GrpcWebControllerSpec extends Specification {
         1 * grpcProxyService.parseRequestMessage("MissingService", "sayHello", _ as byte[]) >> {
             throw new MethodNotFoundException("sayHello")
         }
-        0 * grpcProxyService.invokeGrpcMethod(_, _, _)
+        0 * grpcProxyService.invokeProtobufMethod(_, _, _)
 
         and: "the status is only sent in the trailer frame"
         response.header("grpc-status") == null
@@ -53,11 +53,11 @@ class GrpcWebControllerSpec extends Specification {
         byte[] payload = frame(request.toByteArray())
 
         when:
-        HttpResponse<byte[]> response = controller.invokeMethod("GreeterService", "sayHello", payload, GrpcWebController.GRPC_WEB_PROTO)
+        HttpResponse<byte[]> response = controller.invokeMethod("helloworld.Greeter", "sayHello", payload, GrpcWebController.GRPC_WEB_PROTO)
 
         then:
-        1 * grpcProxyService.parseRequestMessage("GreeterService", "sayHello", _ as byte[]) >> request
-        1 * grpcProxyService.invokeGrpcMethod("GreeterService", "sayHello", request) >> {
+        1 * grpcProxyService.parseRequestMessage("helloworld.Greeter", "sayHello", _ as byte[]) >> request
+        1 * grpcProxyService.invokeProtobufMethod("helloworld.Greeter", "sayHello", request) >> {
             throw new GrpcInvocationException("bad\r\nmessage")
         }
 
@@ -76,11 +76,11 @@ class GrpcWebControllerSpec extends Specification {
         HelloRequest request = HelloRequest.newBuilder().setName("Micronaut").build()
 
         when:
-        HttpResponse<byte[]> response = controller.invokeMethod("GreeterService", "sayHello", frame(request.toByteArray()), GrpcWebController.GRPC_WEB_PROTO)
+        HttpResponse<byte[]> response = controller.invokeMethod("helloworld.Greeter", "sayHello", frame(request.toByteArray()), GrpcWebController.GRPC_WEB_PROTO)
 
         then:
-        1 * grpcProxyService.parseRequestMessage("GreeterService", "sayHello", _ as byte[]) >> request
-        1 * grpcProxyService.invokeGrpcMethod("GreeterService", "sayHello", request) >> { throw failure }
+        1 * grpcProxyService.parseRequestMessage("helloworld.Greeter", "sayHello", _ as byte[]) >> request
+        1 * grpcProxyService.invokeProtobufMethod("helloworld.Greeter", "sayHello", request) >> { throw failure }
 
         and:
         def frames = readFrames(response.body())
@@ -106,11 +106,11 @@ class GrpcWebControllerSpec extends Specification {
         boolean text = expected.startsWith(GrpcWebController.GRPC_WEB_TEXT)
 
         when:
-        HttpResponse<byte[]> response = controller.invokeMethod("GreeterService", "sayHello", text ? Base64.encoder.encode(payload) : payload, contentType)
+        HttpResponse<byte[]> response = controller.invokeMethod("helloworld.Greeter", "sayHello", text ? Base64.encoder.encode(payload) : payload, contentType)
 
         then:
-        1 * grpcProxyService.parseRequestMessage("GreeterService", "sayHello", _ as byte[]) >> request
-        1 * grpcProxyService.invokeGrpcMethod("GreeterService", "sayHello", request) >> [responseMessage]
+        1 * grpcProxyService.parseRequestMessage("helloworld.Greeter", "sayHello", _ as byte[]) >> request
+        1 * grpcProxyService.invokeProtobufMethod("helloworld.Greeter", "sayHello", request) >> [responseMessage]
 
         and:
         response.contentType.get().toString() == expected
@@ -128,7 +128,7 @@ class GrpcWebControllerSpec extends Specification {
     @Unroll
     def "maps malformed request '#scenario' to grpc status 3"() {
         when:
-        HttpResponse<byte[]> response = controller.invokeMethod("GreeterService", "sayHello", requestBody, contentType)
+        HttpResponse<byte[]> response = controller.invokeMethod("helloworld.Greeter", "sayHello", requestBody, contentType)
 
         then:
         0 * grpcProxyService._
@@ -157,11 +157,11 @@ class GrpcWebControllerSpec extends Specification {
         byte[] payload = frame(request.toByteArray())
 
         when:
-        HttpResponse<byte[]> response = controller.invokeMethod("GreeterService", "sayHello", payload, GrpcWebController.GRPC_WEB_PROTO)
+        HttpResponse<byte[]> response = controller.invokeMethod("helloworld.Greeter", "sayHello", payload, GrpcWebController.GRPC_WEB_PROTO)
 
         then:
-        1 * grpcProxyService.parseRequestMessage("GreeterService", "sayHello", _ as byte[]) >> request
-        1 * grpcProxyService.invokeGrpcMethod("GreeterService", "sayHello", request) >> [responseMessage]
+        1 * grpcProxyService.parseRequestMessage("helloworld.Greeter", "sayHello", _ as byte[]) >> request
+        1 * grpcProxyService.invokeProtobufMethod("helloworld.Greeter", "sayHello", request) >> [responseMessage]
 
         and:
         response.header("grpc-status") == null

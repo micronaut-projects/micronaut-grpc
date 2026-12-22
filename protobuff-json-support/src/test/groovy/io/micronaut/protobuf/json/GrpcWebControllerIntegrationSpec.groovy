@@ -36,7 +36,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
 
         when:
         HttpResponse<byte[]> response = httpClient.toBlocking().exchange(
-                HttpRequest.POST("/grpc-web/GreeterService/sayHello", requestPayload)
+                HttpRequest.POST("/grpc-web/helloworld.Greeter/sayHello", requestPayload)
                         .header("content-type", CONTENT_TYPE)
                         .header("accept", CONTENT_TYPE)
                         .header("x-grpc-web", "1"),
@@ -65,7 +65,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
 
         when:
         HttpResponse<byte[]> response = httpClient.toBlocking().exchange(
-                HttpRequest.POST("/grpc-web/GreeterService/sayHello", requestPayload)
+                HttpRequest.POST("/grpc-web/helloworld.Greeter/sayHello", requestPayload)
                         .header("content-type", TEXT_CONTENT_TYPE)
                         .header("accept", TEXT_CONTENT_TYPE)
                         .header("x-grpc-web", "1"),
@@ -91,7 +91,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
 
         when:
         HttpResponse<byte[]> response = httpClient.toBlocking().exchange(
-                HttpRequest.POST("/grpc-web/GreeterService/sayHello", text ? Base64.encoder.encode(binaryPayload) : binaryPayload)
+                HttpRequest.POST("/grpc-web/helloworld.Greeter/sayHello", text ? Base64.encoder.encode(binaryPayload) : binaryPayload)
                         .header("content-type", mediaType)
                         .header("accept", mediaType)
                         .header("x-grpc-web", "1"),
@@ -124,7 +124,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
 
         when:
         HttpResponse<byte[]> response = httpClient.toBlocking().exchange(
-                HttpRequest.POST("/grpc-web/GreeterService/sayHello", requestPayload)
+                HttpRequest.POST("/grpc-web/helloworld.Greeter/sayHello", requestPayload)
                         .header("content-type", CONTENT_TYPE)
                         .header("accept", CONTENT_TYPE)
                         .header("x-grpc-web", "1"),
@@ -176,7 +176,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
     }
 
     private static HttpRequest<byte[]> grpcWebRequest(String name) {
-        HttpRequest.POST("/grpc-web/GreeterService/sayHello", frame(HelloRequest.newBuilder().setName(name).build().toByteArray()))
+        HttpRequest.POST("/grpc-web/helloworld.Greeter/sayHello", frame(HelloRequest.newBuilder().setName(name).build().toByteArray()))
                 .header("content-type", CONTENT_TYPE)
                 .header("accept", CONTENT_TYPE)
                 .header("x-grpc-web", "1")

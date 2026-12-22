@@ -19,6 +19,7 @@ import io.grpc.MethodDescriptor;
 import io.micronaut.core.annotation.Experimental;
 import io.micronaut.inject.ExecutableMethod;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Optional;
@@ -47,6 +48,22 @@ import java.util.concurrent.ConcurrentHashMap;
 public class GrpcServiceRegistry {
 
     private final Map<String, Map<String, RegisteredMethod>> methods = new ConcurrentHashMap<>();
+    /**
+     * The registered methods by full protobuf method name, for example {@code helloworld.Greeter/SayHello}.
+     */
+    private final Map<String, RegisteredMethod> protobufMethods = new ConcurrentHashMap<>();
+
+    /**
+     * Registers a gRPC service method without its gRPC descriptor. The method can be invoked via JSON over REST, but
+     * not via gRPC-Web, which needs the descriptor.
+     *
+     * @param serviceBeanType The class type of the gRPC service bean being registered. Must not be null.
+     * @param methodName The name of the method in the gRPC service being registered. Must not be null or empty.
+     * @param method The {@code ExecutableMethod} representing the method's metadata and logic. Must not be null.
+     */
+    public void register(Class<?> serviceBeanType, String methodName, ExecutableMethod<?, ?> method) {
+        register(serviceBeanType, methodName, new RegisteredMethod(method, null));
+    }
 
     /**
      * Registers a gRPC service method with the internal registry, allowing it to be exposed
@@ -62,8 +79,14 @@ public class GrpcServiceRegistry {
                          String methodName,
                          ExecutableMethod<?, ?> method,
                          MethodDescriptor<?, ?> methodDescriptor) {
+        RegisteredMethod registeredMethod = new RegisteredMethod(method, methodDescriptor);
+        register(serviceBeanType, methodName, registeredMethod);
+        protobufMethods.put(methodDescriptor.getFullMethodName(), registeredMethod);
+    }
+
+    private void register(Class<?> serviceBeanType, String methodName, RegisteredMethod registeredMethod) {
         methods.computeIfAbsent(serviceBeanType.getSimpleName(), key -> new ConcurrentHashMap<>())
-            .put(methodName, new RegisteredMethod(method, methodDescriptor));
+            .put(methodName, registeredMethod);
     }
 
     /**
@@ -91,12 +114,24 @@ public class GrpcServiceRegistry {
     }
 
     /**
+     * Retrieves a registered gRPC method entry by its protobuf names, which are the names that gRPC clients send.
+     *
+     * @param serviceName The fully qualified protobuf service name, for example {@code helloworld.Greeter}.
+     * @param methodName The protobuf method name, for example {@code SayHello}.
+     * @return The registered method entry if present.
+     * @since 5.3.0
+     */
+    public Optional<RegisteredMethod> getRegisteredProtobufMethod(String serviceName, String methodName) {
+        return Optional.ofNullable(protobufMethods.get(MethodDescriptor.generateFullMethodName(serviceName, methodName)));
+    }
+
+    /**
      * Registered gRPC method metadata.
      *
      * @param executableMethod The Micronaut executable method.
-     * @param methodDescriptor The gRPC method descriptor.
+     * @param methodDescriptor The gRPC method descriptor, or {@code null} if the method was registered without one.
      */
     public record RegisteredMethod(ExecutableMethod<?, ?> executableMethod,
-                                   MethodDescriptor<?, ?> methodDescriptor) {
+                                   @Nullable MethodDescriptor<?, ?> methodDescriptor) {
     }
 }

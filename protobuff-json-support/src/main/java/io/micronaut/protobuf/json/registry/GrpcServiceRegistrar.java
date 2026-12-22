@@ -23,11 +23,12 @@ import io.micronaut.core.annotation.Experimental;
 import io.micronaut.grpc.annotation.GrpcRestJsonExposed;
 import io.micronaut.inject.BeanDefinition;
 import io.micronaut.inject.ExecutableMethod;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.beans.Introspector;
 import java.util.Objects;
 
 /**
@@ -61,8 +62,26 @@ public class GrpcServiceRegistrar implements ExecutableMethodProcessor<GrpcRestJ
 
     private static final Logger LOG = LoggerFactory.getLogger(GrpcServiceRegistrar.class);
     private final GrpcServiceRegistry registry;
-    private final ApplicationContext applicationContext;
+    private final @Nullable ApplicationContext applicationContext;
 
+    /**
+     * Creates a registrar that registers methods without their gRPC descriptors, so they are only available via JSON.
+     *
+     * @param registry The registry
+     * @deprecated Use {@link #GrpcServiceRegistrar(GrpcServiceRegistry, ApplicationContext)} instead.
+     */
+    @Deprecated(since = "5.3.0")
+    public GrpcServiceRegistrar(GrpcServiceRegistry registry) {
+        this.registry = Objects.requireNonNull(registry, "GrpcServiceRegistry cannot be null");
+        this.applicationContext = null;
+    }
+
+    /**
+     * @param registry The registry
+     * @param applicationContext The application context, used to read the gRPC descriptors of the services
+     * @since 5.3.0
+     */
+    @Inject
     public GrpcServiceRegistrar(GrpcServiceRegistry registry,
                                 ApplicationContext applicationContext) {
         this.registry = Objects.requireNonNull(registry, "GrpcServiceRegistry cannot be null");
@@ -80,6 +99,12 @@ public class GrpcServiceRegistrar implements ExecutableMethodProcessor<GrpcRestJ
      */
     @Override
     public <B> void process(BeanDefinition<B> beanDefinition, ExecutableMethod<B, ?> method) {
+        if (applicationContext == null) {
+            LOG.info("Registering gRPC JSON-exposed method '{}' from bean '{}'",
+                method.getMethodName(), beanDefinition.getBeanType().getSimpleName());
+            registry.register(beanDefinition.getBeanType(), method.getMethodName(), method);
+            return;
+        }
         Object bean = applicationContext.getBean(beanDefinition.getBeanType());
         if (!(bean instanceof BindableService service)) {
             throw new IllegalStateException(
@@ -102,6 +127,39 @@ public class GrpcServiceRegistrar implements ExecutableMethodProcessor<GrpcRestJ
 
     private boolean matchesMethodName(String executableMethodName, MethodDescriptor<?, ?> descriptor) {
         return executableMethodName.equals(descriptor.getBareMethodName()) ||
-            executableMethodName.equals(Introspector.decapitalize(descriptor.getBareMethodName()));
+            isGeneratedMethodName(executableMethodName, descriptor.getBareMethodName());
+    }
+
+    /**
+     * Whether a Java method name is the one that the grpc-java compiler plugin generates for a protobuf method: the
+     * first letter is lower case, each underscore is removed and the letter after it is upper case, and names that are
+     * Java keywords end with an underscore.
+     */
+    private static boolean isGeneratedMethodName(String javaName, @Nullable String protobufName) {
+        if (protobufName == null || protobufName.isEmpty()) {
+            return false;
+        }
+        StringBuilder name = new StringBuilder(protobufName.length());
+        name.append(toLowerCase(protobufName.charAt(0)));
+        boolean afterUnderscore = false;
+        for (int i = 1; i < protobufName.length(); i++) {
+            char c = protobufName.charAt(i);
+            if (c == '_') {
+                afterUnderscore = true;
+            } else {
+                name.append(afterUnderscore ? toUpperCase(c) : c);
+                afterUnderscore = false;
+            }
+        }
+        // The only names generated with a trailing underscore are the keywords.
+        return javaName.contentEquals(name) || javaName.equals(name + "_");
+    }
+
+    private static char toLowerCase(char c) {
+        return c >= 'A' && c <= 'Z' ? (char) (c + ('a' - 'A')) : c;
+    }
+
+    private static char toUpperCase(char c) {
+        return c >= 'a' && c <= 'z' ? (char) (c - ('a' - 'A')) : c;
     }
 }

@@ -78,6 +78,19 @@ class GrpcServiceRegistrySpec extends Specification {
         registry.getRegisteredMethod("TestService", "testMethod").get().methodDescriptor() == TEST_DESCRIPTOR
     }
 
+    def "should look up a method by its protobuf names only through the protobuf lookup"() {
+        given:
+        ExecutableMethod executableMethod = Mock(ExecutableMethod)
+
+        when:
+        registry.register(TestService.class, "javaName", executableMethod, TEST_DESCRIPTOR)
+
+        then:
+        registry.getRegisteredProtobufMethod("test.TestService", "testMethod").get().executableMethod() == executableMethod
+        registry.getRegisteredProtobufMethod("TestService", "javaName").empty
+        registry.getRegisteredMethod("test.TestService", "testMethod").empty
+    }
+
     static class TestService {
         void testMethod() {}
     }

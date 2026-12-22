@@ -57,10 +57,11 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
 
     /**
-     * Completes outcomes of calls admitted before the circuit last opened. It is not a
-     * {@code StatusRuntimeException}, so Micronaut Retry ignores it and leaves the circuit state untouched.
+     * Completes outcomes that say nothing about the server: those of calls admitted before the circuit last opened, and
+     * of calls that a downstream interceptor or channel failed to start. It is not a {@code StatusRuntimeException}, so
+     * Micronaut Retry ignores it and leaves the circuit state untouched.
      */
-    private static final RuntimeException STALE_OUTCOME = new StaleOutcomeException();
+    private static final RuntimeException IGNORED_OUTCOME = new IgnoredOutcomeException();
 
     private final GrpcCircuitBreakerConfiguration configuration;
     private final CircuitBreakerOperations operations;
@@ -151,7 +152,13 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
         private final Context context;
         private final AtomicReference<@Nullable ClientCall<ReqT, RespT>> delegate = new AtomicReference<>();
         private volatile boolean rejected;
-        private final AtomicReference<@Nullable Status> cancelledBeforeStart = new AtomicReference<>();
+        /**
+         * Guards {@link #started} and {@link #pendingCancellation}, so that a cancellation is either recorded before the
+         * downstream call has started and delivered by {@link #start}, or delivered by {@link #cancel} itself.
+         */
+        private final Object cancellationLock = new Object();
+        private boolean started;
+        private @Nullable Cancellation pendingCancellation;
 
         CircuitBreakerCall(MethodDescriptor<ReqT, RespT> method, CallOptions callOptions, Channel next, Context context) {
             this.method = method;
@@ -162,10 +169,10 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
 
         @Override
         public void start(Listener<RespT> responseListener, Metadata headers) {
-            Status cancelled = cancelledBeforeStart.get();
+            Cancellation cancelled = pendingCancellation();
             if (cancelled != null) {
                 rejected = true;
-                close(responseListener, cancelled);
+                close(responseListener, cancelled.toStatus());
                 return;
             }
             boolean trial = currentState() == CircuitState.HALF_OPEN;
@@ -187,9 +194,42 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
                 reject(responseListener, e);
                 return;
             }
-            ClientCall<ReqT, RespT> call = newDownstreamCall();
+            OutcomeListener<RespT> listener = new OutcomeListener<>(responseListener, outcome, trial, generation);
+            ClientCall<ReqT, RespT> call;
+            try {
+                call = newDownstreamCall();
+            } catch (Throwable e) {
+                rejected = true;
+                listener.ignoreOutcome();
+                throw e;
+            }
             delegate.set(call);
-            call.start(new OutcomeListener<>(responseListener, outcome, trial, generation), headers);
+            try {
+                call.start(listener, headers);
+            } catch (Throwable e) {
+                // No listener callback may follow, so nothing else would complete the outcome and release the trial.
+                listener.ignoreOutcome();
+                throw e;
+            } finally {
+                // A call must not be started after it was cancelled, so cancellations wait until start() has returned.
+                Cancellation pending = markStarted();
+                if (pending != null) {
+                    call.cancel(pending.message(), pending.cause());
+                }
+            }
+        }
+
+        private @Nullable Cancellation pendingCancellation() {
+            synchronized (cancellationLock) {
+                return pendingCancellation;
+            }
+        }
+
+        private @Nullable Cancellation markStarted() {
+            synchronized (cancellationLock) {
+                started = true;
+                return pendingCancellation;
+            }
         }
 
         private ClientCall<ReqT, RespT> newDownstreamCall() {
@@ -227,18 +267,17 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
 
         @Override
         public void cancel(@Nullable String message, @Nullable Throwable cause) {
+            synchronized (cancellationLock) {
+                if (!started) {
+                    if (pendingCancellation == null) {
+                        pendingCancellation = new Cancellation(message, cause);
+                    }
+                    return;
+                }
+            }
             ClientCall<ReqT, RespT> call = delegate.get();
             if (call != null) {
                 call.cancel(message, cause);
-            } else if (!rejected) {
-                Status status = Status.CANCELLED;
-                if (message != null) {
-                    status = status.withDescription(message);
-                }
-                if (cause != null) {
-                    status = status.withCause(cause);
-                }
-                cancelledBeforeStart.set(status);
             }
         }
 
@@ -293,6 +332,7 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
         private final CompletableFuture<Void> outcome;
         private final boolean trial;
         private final long generation;
+        private final AtomicBoolean settled = new AtomicBoolean();
 
         OutcomeListener(ClientCall.Listener<RespT> delegate, CompletableFuture<Void> outcome, boolean trial, long generation) {
             super(delegate);
@@ -304,10 +344,20 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
         @Override
         public void onClose(Status status, Metadata trailers) {
             try {
+                if (settled.compareAndSet(false, true)) {
+                    settle(status, trailers);
+                }
+            } finally {
+                super.onClose(status, trailers);
+            }
+        }
+
+        private void settle(Status status, Metadata trailers) {
+            try {
                 if (!trial && generation != openGeneration.get()) {
                     // Admitted before the circuit last opened: the result says nothing about the server now, and must
                     // not decide a trial that is in flight.
-                    outcome.completeExceptionally(STALE_OUTCOME);
+                    outcome.completeExceptionally(IGNORED_OUTCOME);
                 } else {
                     Throwable failure = recordOutcome(status, trailers, trial);
                     if (failure == null) {
@@ -317,20 +367,57 @@ public final class GrpcCircuitBreakerInterceptor implements ClientInterceptor {
                     }
                 }
             } finally {
-                if (trial) {
-                    trialInFlight.set(false);
+                releaseTrial();
+            }
+        }
+
+        /**
+         * Completes the outcome of a call that failed to start without changing the circuit, and lets the next trial
+         * call through. Does nothing if the call was already closed.
+         */
+        void ignoreOutcome() {
+            if (settled.compareAndSet(false, true)) {
+                try {
+                    outcome.completeExceptionally(IGNORED_OUTCOME);
+                } finally {
+                    releaseTrial();
                 }
-                super.onClose(status, trailers);
+            }
+        }
+
+        private void releaseTrial() {
+            if (trial) {
+                trialInFlight.set(false);
             }
         }
     }
 
     /**
-     * Marks the outcome of a call admitted before the circuit last opened.
+     * A cancellation requested before the downstream call had started.
+     *
+     * @param message The message
+     * @param cause The cause
      */
-    private static final class StaleOutcomeException extends RuntimeException {
-        StaleOutcomeException() {
-            super("Outcome of a call admitted before the circuit last opened", null, false, false);
+    private record Cancellation(@Nullable String message, @Nullable Throwable cause) {
+
+        Status toStatus() {
+            Status status = Status.CANCELLED;
+            if (message != null) {
+                status = status.withDescription(message);
+            }
+            if (cause != null) {
+                status = status.withCause(cause);
+            }
+            return status;
+        }
+    }
+
+    /**
+     * Marks an outcome that must not change the state of the circuit.
+     */
+    private static final class IgnoredOutcomeException extends RuntimeException {
+        IgnoredOutcomeException() {
+            super("Outcome that says nothing about the state of the server", null, false, false);
         }
     }
 }

@@ -1,7 +1,20 @@
 package io.micronaut.protobuf.json.transcoding
 
+import com.google.protobuf.BoolValue
+import com.google.protobuf.DescriptorProtos
+import com.google.protobuf.Descriptors
+import com.google.protobuf.Duration
 import com.google.protobuf.DynamicMessage
+import com.google.protobuf.FieldMask
+import com.google.protobuf.Int64Value
 import com.google.protobuf.InvalidProtocolBufferException
+import com.google.protobuf.ListValue
+import com.google.protobuf.Message
+import com.google.protobuf.NullValue
+import com.google.protobuf.StringValue
+import com.google.protobuf.Struct
+import com.google.protobuf.Timestamp
+import com.google.protobuf.Value
 import io.micronaut.protobuf.transcoding.library.Book
 import io.micronaut.protobuf.transcoding.library.CreateShelfRequest
 import io.micronaut.protobuf.transcoding.library.LibraryServiceGrpc
@@ -37,6 +50,37 @@ class HttpRuleMessageMapperSpec extends Specification {
     void "a whole-body binding requires a JSON object"() {
         when:
         mapper.request(method('CreateBook', '*', ''), [:], [:], '["not","an","object"]')
+
+        then:
+        thrown(InvalidProtocolBufferException)
+    }
+
+    void "a whole-body binding accepts the JSON form of the well-known type #type"() {
+        when:
+        DynamicMessage request = mapper.request(wellKnown(message), [:], [:], body)
+
+        then:
+        message.parserForType.parseFrom(request.toByteArray()) == message
+
+        where:
+        message                                                        | body
+        Timestamp.newBuilder().setSeconds(1).build()                   | '"1970-01-01T00:00:01Z"'
+        Duration.newBuilder().setSeconds(3).build()                    | '"3s"'
+        FieldMask.newBuilder().addPaths('a').addPaths('b').build()     | '"a,b"'
+        StringValue.of('text')                                         | '"text"'
+        Int64Value.of(9007199254740993L)                               | '"9007199254740993"'
+        BoolValue.of(true)                                             | 'true'
+        ListValue.newBuilder().addValues(Value.newBuilder().setBoolValue(true)).build() | '[true]'
+        Value.newBuilder().setNullValue(NullValue.NULL_VALUE).build()  | 'null'
+        Value.newBuilder().setStructValue(Struct.newBuilder().putFields('a', Value.newBuilder().setStringValue('b').build())).build() | '{"a":"b"}'
+        Struct.newBuilder().putFields('a', Value.newBuilder().setStringValue('b').build()).build() | '{"a":"b"}'
+        Timestamp.getDefaultInstance()                                 | null
+        type = message.descriptorForType.name
+    }
+
+    void "a whole-body binding rejects a body that is not the JSON form of the well-known type"() {
+        when:
+        mapper.request(wellKnown(Timestamp.getDefaultInstance()), [:], [:], '{"seconds":1}')
 
         then:
         thrown(InvalidProtocolBufferException)
@@ -122,6 +166,23 @@ class HttpRuleMessageMapperSpec extends Specification {
 
         then:
         thrown(InvalidProtocolBufferException)
+    }
+
+    /**
+     * A binding of a method that takes the type of a message.
+     */
+    private static TranscodedMethod wellKnown(Message message) {
+        def file = DescriptorProtos.FileDescriptorProto.newBuilder()
+                .setName('well_known.proto')
+                .setSyntax('proto3')
+                .addDependency(message.descriptorForType.file.name)
+                .addService(DescriptorProtos.ServiceDescriptorProto.newBuilder().setName('WellKnown')
+                        .addMethod(DescriptorProtos.MethodDescriptorProto.newBuilder().setName('Call')
+                                .setInputType('.' + message.descriptorForType.fullName)
+                                .setOutputType('.' + message.descriptorForType.fullName)))
+                .build()
+        def descriptor = Descriptors.FileDescriptor.buildFrom(file, [message.descriptorForType.file] as Descriptors.FileDescriptor[])
+        new TranscodedMethod('POST', HttpRuleTemplate.parse('/x'), '*', '', null, descriptor.services[0].methods[0])
     }
 
     private static TranscodedMethod method(String name, String body, String responseBody) {

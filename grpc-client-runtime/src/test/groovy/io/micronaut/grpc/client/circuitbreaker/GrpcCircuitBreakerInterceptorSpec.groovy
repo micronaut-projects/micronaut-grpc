@@ -12,9 +12,12 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.retry.CircuitState
 import spock.lang.AutoCleanup
 import spock.lang.Specification
+import spock.util.concurrent.PollingConditions
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 
@@ -158,6 +161,80 @@ class GrpcCircuitBreakerInterceptorSpec extends Specification {
         0 * next.newCall(*_)
         listener.status.get(5, TimeUnit.SECONDS).code == Status.Code.CANCELLED
         listener.status.get().description == 'not needed'
+    }
+
+    void "a cancellation that arrives while the downstream call is being created is delivered once it has started"() {
+        given:
+        CountDownLatch creating = new CountDownLatch(1)
+        CountDownLatch cancelled = new CountDownLatch(1)
+        List<String> events = new CopyOnWriteArrayList<>()
+        ClientCall<String, String> downstream = Stub() {
+            start(_, _) >> { events.add('start') }
+            cancel(_, _) >> { String message, Throwable cause -> events.add('cancel ' + message) }
+        }
+        next.newCall(*_) >> {
+            creating.countDown()
+            assert cancelled.await(5, TimeUnit.SECONDS)
+            downstream
+        }
+        ClientCall<String, String> call = interceptor.interceptCall(METHOD, CallOptions.DEFAULT.withExecutor(DIRECT), next)
+
+        when:
+        Thread starter = Thread.start { call.start(new RecordingListener(), new Metadata()) }
+        assert creating.await(5, TimeUnit.SECONDS)
+        call.cancel('too late', null)
+        cancelled.countDown()
+        starter.join(5000)
+
+        then: 'the call is never cancelled before it has started, which gRPC does not allow'
+        !starter.alive
+        events == ['start', 'cancel too late']
+    }
+
+    void "a trial call that fails to start in #phase lets the next trial through"() {
+        given:
+        ApplicationContext ctx = ApplicationContext.run([
+                'grpc.channels.recovering.circuit-breaker.enabled'          : true,
+                'grpc.channels.recovering.circuit-breaker.failure-threshold': 1,
+                'grpc.channels.recovering.circuit-breaker.reset-timeout'    : '50ms',
+        ])
+        GrpcCircuitBreakerRegistry recovering = ctx.getBean(GrpcCircuitBreakerRegistry)
+        ClientInterceptor breaker = recovering.findInterceptor('recovering').get()
+        RecordingListener listener = new RecordingListener()
+        openCircuit(breaker)
+        new PollingConditions(timeout: 5).eventually {
+            assert recovering.currentState('recovering').get() == CircuitState.HALF_OPEN
+        }
+        Channel broken = Stub()
+        if (phase == 'newCall') {
+            broken.newCall(*_) >> { throw new IllegalStateException('broken') }
+        } else {
+            ClientCall<String, String> failing = Stub() {
+                start(_, _) >> { throw new IllegalStateException('broken') }
+            }
+            broken.newCall(*_) >> failing
+        }
+
+        when: 'the trial call fails to start'
+        breaker.interceptCall(METHOD, CallOptions.DEFAULT.withExecutor(DIRECT), broken).start(new RecordingListener(), new Metadata())
+
+        then:
+        IllegalStateException e = thrown()
+        e.message == 'broken'
+
+        when: 'the next call succeeds'
+        breaker.interceptCall(METHOD, CallOptions.DEFAULT.withExecutor(DIRECT), next).start(listener, new Metadata())
+
+        then: 'it was let through and closed the circuit'
+        1 * next.newCall(METHOD, _) >> new ClosingCall(Status.OK)
+        listener.status.get(5, TimeUnit.SECONDS).ok
+        recovering.currentState('recovering').get() == CircuitState.CLOSED
+
+        cleanup:
+        ctx.close()
+
+        where:
+        phase << ['newCall', 'start']
     }
 
     void "registering the interceptor twice guards each call once"() {
