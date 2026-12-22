@@ -143,18 +143,23 @@ class DevelopmentGrpcChannelSpec extends Specification {
     void "a refused call closes even if its own executor rejects it"() {
         given:
         RecordingListener listener = new RecordingListener()
+        AtomicInteger rejections = new AtomicInteger()
         channel.end()
 
         when:
-        ClientCall<HelloRequest, HelloReply> call = newCall(CallOptions.DEFAULT.withExecutor({ throw new RejectedExecutionException() }))
+        ClientCall<HelloRequest, HelloReply> call = newCall(CallOptions.DEFAULT.withExecutor({
+            rejections.incrementAndGet()
+            throw new RejectedExecutionException()
+        }))
         call.start(listener, new Metadata())
         call.request(1)
         call.sendMessage(HelloRequest.defaultInstance)
         call.halfClose()
         call.cancel('no longer needed', null)
 
-        then:
+        then: 'it is closed without the executor, which was tried first'
         listener.closed.get(10, TimeUnit.SECONDS).code == Status.Code.UNAVAILABLE
+        rejections.get() == 1
     }
 
     void "a refused call throws once the #stopped is shut down"() {
