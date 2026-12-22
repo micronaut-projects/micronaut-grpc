@@ -72,7 +72,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>Retained across restarts until a change under {@value GrpcDefaultManagedChannelConfiguration#PREFIX} or
  * {@value GrpcManagedChannelConfiguration#PREFIX}, which configure the channels: the next generation then builds its
  * own, and these are shut down with the stopped context. A channel no generation asked for while it ran is shut down
- * as that generation stops, and a call still open on a kept channel then, such as a stream, is cancelled.</p>
+ * as that generation stops. Each generation calls on a kept channel through a {@link DevelopmentGrpcChannel} of its own:
+ * a call still open as the generation stops, such as a stream, is cancelled, and the generation can start no other.</p>
  *
  * @author graemerocher
  * @since 5.3.0
@@ -107,7 +108,6 @@ final class DevelopmentGrpcChannels {
     private final Map<String, ManagedChannel> channels = new LinkedHashMap<>();
     private final Set<String> claimed = new HashSet<>();
     private final Executor executor = new GenerationExecutor();
-    private final DevelopmentGrpcCalls calls = new DevelopmentGrpcCalls();
     private final AtomicInteger holdThreads = new AtomicInteger();
     private final AtomicReference<@Nullable Executor> current = new AtomicReference<>();
     private @Nullable ExecutorService holdExecutor;
@@ -126,7 +126,8 @@ final class DevelopmentGrpcChannels {
 
     /**
      * The channel of the running generation for a key: the one kept, or one built and kept from now on, unless what
-     * the channel would be built from belongs to the generation. The context is the generation's, and is not kept.
+     * the channel would be built from belongs to the generation. The context is the generation's, and is not kept. The
+     * generation is given a {@link DevelopmentGrpcChannel} of its own on the channel, which stops with it.
      *
      * @param context The context of the running generation
      * @param key The key of the channel
@@ -148,7 +149,7 @@ final class DevelopmentGrpcChannels {
         }
         ManagedChannel kept = channel(key);
         if (kept != null) {
-            return kept;
+            return new DevelopmentGrpcChannel(kept);
         }
         return build(key, context.createBean(NettyChannelBuilder.class, target));
     }
@@ -307,8 +308,6 @@ final class DevelopmentGrpcChannels {
      */
     private ManagedChannel build(String key, NettyChannelBuilder builder) {
         builder.executor(executor);
-        // given last, so that it sees the calls as the application makes them
-        builder.intercept(calls);
         // built on a thread of this bean: gRPC keeps the stack the channel was built from, as its allocation site, for
         // as long as the channel lives, and a stack through the application's classes would keep its generation
         ManagedChannel channel = CompletableFuture.supplyAsync(builder::build, holdExecutor()).join();
@@ -334,7 +333,7 @@ final class DevelopmentGrpcChannels {
         if (unused != null) {
             unused.shutdown();
         }
-        return kept;
+        return new DevelopmentGrpcChannel(kept);
     }
 
     /**
@@ -386,13 +385,21 @@ final class DevelopmentGrpcChannels {
      * are not kept for the next generation are shut down, those built for this one alone and those it did not ask for.
      * The calls still open on the kept ones are cancelled once they had the time to finish.
      *
-     * @param generationChannels The channels of the generation, kept here or not
+     * @param generationChannels The channels the generation was given here, and those built for it alone
      */
     void generationEnded(Collection<ManagedChannel> generationChannels) {
         current.set(null);
-        List<ManagedChannel> released = new ArrayList<>(generationChannels);
+        List<ManagedChannel> released = new ArrayList<>();
+        List<DevelopmentGrpcChannel> ending = new ArrayList<>();
+        for (ManagedChannel channel : generationChannels) {
+            if (channel instanceof DevelopmentGrpcChannel onKept) {
+                onKept.end();
+                ending.add(onKept);
+            } else {
+                released.add(channel);
+            }
+        }
         synchronized (this) {
-            released.removeAll(channels.values());
             for (Iterator<Map.Entry<String, ManagedChannel>> iterator = channels.entrySet().iterator(); iterator.hasNext(); ) {
                 Map.Entry<String, ManagedChannel> entry = iterator.next();
                 if (!claimed.contains(entry.getKey())) {
@@ -404,7 +411,7 @@ final class DevelopmentGrpcChannels {
         }
         long deadline = System.nanoTime() + DRAIN_NANOS;
         drain(released, deadline);
-        calls.endGeneration(deadline);
+        ending.forEach(channel -> channel.drain(deadline));
     }
 
     /**

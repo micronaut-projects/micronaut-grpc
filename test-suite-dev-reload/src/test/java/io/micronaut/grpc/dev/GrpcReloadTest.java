@@ -178,7 +178,7 @@ class GrpcReloadTest {
         """;
 
     /**
-     * Opens a stream on the channel of the client, and leaves it open.
+     * Opens a stream on the channel of the client, leaves it open, and opens another one when it closes.
      */
     private static final String STREAM_CLIENT = """
         package example;
@@ -187,6 +187,7 @@ class GrpcReloadTest {
         import io.grpc.ClientCall;
         import io.grpc.Metadata;
         import io.grpc.Status;
+        import io.grpc.StatusRuntimeException;
         import io.micronaut.grpc.dev.Echo;
         import jakarta.inject.Singleton;
 
@@ -197,7 +198,14 @@ class GrpcReloadTest {
         public class StreamClient {
             private final Map<String, Object> events = new ConcurrentHashMap<>();
 
+            private final EchoClient client;
+
             public StreamClient(EchoClient client) {
+                this.client = client;
+                open();
+            }
+
+            private void open() {
                 ClientCall<String, String> call = client.channel().newCall(Echo.STREAM, CallOptions.DEFAULT);
                 call.start(new Listener(), new Metadata());
                 call.sendMessage("hello");
@@ -218,6 +226,12 @@ class GrpcReloadTest {
                 @Override
                 public void onClose(Status status, Metadata trailers) {
                     events.put("closed", status.getCode().name());
+                    try {
+                        open();
+                        events.put("reopened", "open");
+                    } catch (StatusRuntimeException e) {
+                        events.put("reopened", e.getStatus().getCode().name());
+                    }
                 }
             }
         }
@@ -288,6 +302,7 @@ class GrpcReloadTest {
         """;
 
     private static final String SERVER_HOLDER = "io.micronaut.grpc.server.DevelopmentGrpcServer";
+    private static final String GENERATION_CHANNEL = "io.micronaut.grpc.channels.DevelopmentGrpcChannel";
     private static final String CHANNELS_HOLDER = "io.micronaut.grpc.channels.DevelopmentGrpcChannels";
 
     @TempDir
@@ -707,6 +722,7 @@ class GrpcReloadTest {
             Map<String, Object> events = events(harness.context());
             awaitTrue("the stream is open", () -> events.containsKey("other hello"));
             assertFalse(events.containsKey("closed"));
+            ManagedChannel firstGeneration = injectedChannel(harness.context());
 
             harness.source("example.EchoClient", CLIENT.formatted("second"));
             // the next generation leaves no stream open
@@ -720,6 +736,15 @@ class GrpcReloadTest {
             assertEquals(2, harness.generation());
             awaitTrue("the stream of the stopped generation is closed", () -> events.containsKey("closed"));
             assertEquals("CANCELLED", events.get("closed"));
+            // the listener opens its stream again at once, which would keep the stopped generation reachable
+            awaitTrue("the listener opened its stream again", () -> events.containsKey("reopened"));
+            assertEquals("UNAVAILABLE", events.get("reopened"));
+            // nor can what is left of the stopped generation call later, or shut the kept channel down
+            StatusRuntimeException late = assertThrows(StatusRuntimeException.class, () ->
+                ClientCalls.blockingUnaryCall(firstGeneration, Echo.UNARY, CallOptions.DEFAULT, "late"));
+            assertEquals(Status.Code.UNAVAILABLE, late.getStatus().getCode());
+            assertTrue(firstGeneration.shutdownNow().isShutdown());
+            assertTrue(firstGeneration.awaitTermination(30, TimeUnit.SECONDS));
             assertSame(kept[0], applicationChannel(harness.context()));
             assertFalse(kept[0].isShutdown());
             assertEquals("second:other app", callThroughApplication(harness.context(), "app"));
@@ -1074,7 +1099,25 @@ class GrpcReloadTest {
         assertTrue(context.containsBean(type(context, reloader)), reloader);
     }
 
+    /**
+     * The channel the client of the application calls on: the kept one, when the client was given a channel of its
+     * generation on it.
+     */
     private static ManagedChannel applicationChannel(ApplicationContext context) {
+        ManagedChannel injected = injectedChannel(context);
+        if (!injected.getClass().getName().equals(GENERATION_CHANNEL)) {
+            return injected;
+        }
+        try {
+            Field kept = injected.getClass().getDeclaredField("kept");
+            kept.setAccessible(true);
+            return (ManagedChannel) kept.get(injected);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError("Cannot read the kept channel of " + injected, e);
+        }
+    }
+
+    private static ManagedChannel injectedChannel(ApplicationContext context) {
         return (ManagedChannel) invoke(bean(context, "example.EchoClient"), "channel");
     }
 
