@@ -64,9 +64,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * the next generation's clients call on connections that are already open. A channel is built once, by the factory of
  * the first generation that asks for it, with an executor that runs each callback on the executor of the running
  * generation, so that it holds nothing of a generation: the factory only keeps a channel here when no interceptor is
- * applied to it but the stateless ones that propagate the context, it has no circuit breaker and no executor of its
- * own, no listener customizes its builder, and its name resolver is not a bean of the context or a class of the
- * application.
+ * applied to it but the stateless ones that propagate the context, it has no circuit breaker, no executor of its
+ * own and no certificates, which may be renewed in place, no listener customizes its builder, and its name resolver is
+ * not a bean of the context or a class of the application.
  *
  * <p>Retained across restarts until a change under {@value GrpcDefaultManagedChannelConfiguration#PREFIX} or
  * {@value GrpcManagedChannelConfiguration#PREFIX}, which configure the channels: the next generation then builds its
@@ -90,6 +90,10 @@ final class DevelopmentGrpcChannels {
      */
     private static final Set<String> SURVIVING_LISTENERS = Set.of("io.micronaut.grpc.discovery.GrpcNameResolverProvider$ManagedChannelBuilderListener");
 
+    /**
+     * How long the calls of a channel that is no longer kept may take to finish before they are cancelled.
+     */
+    private static final long DRAIN_NANOS = TimeUnit.SECONDS.toNanos(1);
     /**
      * The interceptors applied by default, which hold nothing: what they propagate belongs to each call.
      */
@@ -189,7 +193,8 @@ final class DevelopmentGrpcChannels {
     /**
      * Why a channel cannot be kept, if it cannot: an interceptor, which is a bean of the generation, would be applied
      * to it; it has a circuit breaker, which is an interceptor made by a bean of the generation, or an executor of its
-     * own, in place of the one the callbacks of the kept channels run on; a listener would customize its builder; or
+     * own, in place of the one the callbacks of the kept channels run on; it reads certificates, which may be renewed
+     * under the same name and are only read as a channel is built; a listener would customize its builder; or
      * its name resolver is a bean of the generation, such as the one of service discovery, or a class of the
      * application.
      */
@@ -205,6 +210,9 @@ final class DevelopmentGrpcChannels {
         }
         if (GrpcChannelExecutors.resolve(context, target).isPresent()) {
             return "it has an executor of its own";
+        }
+        if (GrpcChannelSslSupport.isConfigured(target, context.getEnvironment())) {
+            return "it reads certificates, which may be renewed";
         }
         for (BeanDefinition<BeanCreatedEventListener> definition : context.getBeanDefinitions(BeanCreatedEventListener.class)) {
             List<Argument<?>> arguments = definition.getTypeArguments(BeanCreatedEventListener.class);
@@ -334,10 +342,32 @@ final class DevelopmentGrpcChannels {
      *
      * @param key The key
      */
-    synchronized void release(String key) {
-        ManagedChannel released = channels.remove(key);
+    void release(String key) {
+        ManagedChannel released;
+        synchronized (this) {
+            released = channels.remove(key);
+        }
         if (released != null) {
-            released.shutdown();
+            drain(List.of(released));
+        }
+    }
+
+    /**
+     * Shuts channels down, and cancels the calls that do not finish in time: nothing refers to these channels anymore,
+     * so that a call left running, such as a stream to another server, would keep its connection open for good.
+     */
+    private static void drain(List<ManagedChannel> released) {
+        released.forEach(ManagedChannel::shutdown);
+        long deadline = System.nanoTime() + DRAIN_NANOS;
+        try {
+            for (ManagedChannel channel : released) {
+                if (!channel.awaitTermination(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
+                    channel.shutdownNow();
+                }
+            }
+        } catch (InterruptedException e) {
+            released.forEach(ManagedChannel::shutdownNow);
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -379,7 +409,7 @@ final class DevelopmentGrpcChannels {
             }
             claimed.clear();
         }
-        unclaimed.forEach(ManagedChannel::shutdown);
+        drain(unclaimed);
     }
 
     /**
@@ -396,16 +426,7 @@ final class DevelopmentGrpcChannels {
         }
         // the callbacks of the shutdown still run on the executor of this bean, which is shut down once the channels
         // terminated
-        for (ManagedChannel channel : released) {
-            try {
-                if (!channel.shutdown().awaitTermination(1, TimeUnit.SECONDS)) {
-                    channel.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                channel.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
-        }
+        drain(released);
         synchronized (this) {
             terminated = true;
             hold = holdExecutor;

@@ -10,6 +10,13 @@ tasks.withType(Test).configureEach {
     useJUnitPlatform()
 }
 
+tasks.named("processTestResources") {
+    // the test certificates of the client module
+    from("../grpc-client-runtime/src/test/resources") {
+        include("mtls/**")
+    }
+}
+
 dependencies {
     testImplementation(platform(mn.micronaut.core.bom))
     testImplementation(projects.micronautGrpcServerRuntime)

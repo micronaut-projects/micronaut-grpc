@@ -73,7 +73,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * executor of the generation, and the server built from it the first time is the one every following generation uses.
  * As the generation's server starts, its services, with its interceptors applied to each in the order the builder
  * would have applied them, are made the ones the kept server serves; as it stops, its calls are drained. The server is
- * not kept, and each generation builds and binds its own as outside development mode, when the application defines a
+ * not kept, and each generation builds and binds its own as outside development mode, when it is configured with a
+ * certificate, which may be renewed in place and is only read as the builder is created, when the application defines a
  * {@link ServerTransportFilter}, which would see the connections of one generation open and those of another close, or
  * when a {@link BeanCreatedEventListener} of the server builder, of the application or of a dependency, customizes it,
  * which could leave on the kept server what belongs to the generation that built it.</p>
@@ -172,7 +173,7 @@ final class DevelopmentGrpcReloader {
      * @return Whether the generation uses the kept server: the builder is then prepared, and must be given nothing more
      */
     boolean adopt(ServerBuilder<?> builder, GrpcServerConfiguration configuration, @Nullable List<ServerTransportFilter> transportFilters) {
-        String refusal = refusal(transportFilters);
+        String refusal = refusal(configuration, transportFilters);
         if (refusal != null) {
             LOG.debug("The gRPC server is not retained across restarts: {}", refusal);
             adopted = false;
@@ -282,7 +283,11 @@ final class DevelopmentGrpcReloader {
     /**
      * Why the server cannot be kept for the generation, if it cannot.
      */
-    private @Nullable String refusal(@Nullable List<ServerTransportFilter> transportFilters) {
+    private @Nullable String refusal(GrpcServerConfiguration configuration, @Nullable List<ServerTransportFilter> transportFilters) {
+        if (configuration.isSecure()) {
+            // read once, as the builder is created: a certificate renewed under the same name would not be served
+            return "it reads certificates, which may be renewed";
+        }
         if (transportFilters != null && !transportFilters.isEmpty()) {
             return "the application defines transport filters " + transportFilters;
         }

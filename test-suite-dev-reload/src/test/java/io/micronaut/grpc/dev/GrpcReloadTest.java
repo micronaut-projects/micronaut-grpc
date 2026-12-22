@@ -20,9 +20,13 @@ import io.grpc.ClientCall;
 import io.grpc.ManagedChannel;
 import io.grpc.Metadata;
 import io.grpc.Server;
+import io.grpc.ServerServiceDefinition;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.netty.NettyChannelBuilder;
+import io.grpc.netty.NettyServerBuilder;
 import io.grpc.stub.ClientCalls;
+import io.grpc.stub.ServerCalls;
 import io.micronaut.context.ApplicationContext;
 import io.micronaut.context.DefaultBeanContext;
 import io.micronaut.context.env.PropertySource;
@@ -41,10 +45,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,6 +69,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -540,14 +549,77 @@ class GrpcReloadTest {
     }
 
     @Test
-    void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
-        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
-            properties(harness, port, Map.of());
+    void aChannelWhoseCertificatesAreRenewedConnectsWithTheNewOnesAfterARestart() throws Exception {
+        assertRenewedCertificateUsed("server", "untrusted", "trust.crt", "ca.crt");
+    }
+
+    @Test
+    void aServerWhoseCertificateIsRenewedPresentsTheNewOneAfterARestart() throws Exception {
+        // the certificate of a client does not name the host of the server
+        assertRenewedCertificateUsed("client", "ca", "server.crt", "server.crt", "server.key", "server.key");
+    }
+
+    /**
+     * Starts with a certificate the client refuses, then replaces files in place, by name, and restarts.
+     */
+    private void assertRenewedCertificateUsed(String firstServer, String firstTrust, String... renewed) throws Exception {
+        Path certificates = Files.createDirectory(project.resolve("certificates"));
+        certificate(firstServer + ".crt", certificates.resolve("server.crt"));
+        certificate(firstServer + ".key", certificates.resolve("server.key"));
+        certificate(firstTrust + ".crt", certificates.resolve("trust.crt"));
+        Path application = Files.createDirectory(project.resolve("application"));
+        try (ReloadHarness harness = ReloadHarness.inDirectory(application)) {
+            properties(harness, port, Map.of(
+                "grpc.server.ssl.cert-chain", "file:" + certificates.resolve("server.crt"),
+                "grpc.server.ssl.private-key", "file:" + certificates.resolve("server.key"),
+                "grpc.channels.echo.plaintext", "false",
+                "grpc.channels.echo.ssl.trust-certificates", "file:" + certificates.resolve("trust.crt")
+            ));
             harness.source("example.EchoService", SERVICE.formatted("first"));
             harness.source("example.EchoClient", CLIENT.formatted("first"));
             harness.start();
-            assertEquals("first:first app", callThroughApplication(harness.context(), "app"));
+            StatusRuntimeException refused = assertThrows(StatusRuntimeException.class, () ->
+                ClientCalls.blockingUnaryCall(applicationChannel(harness.context()), Echo.UNARY, CallOptions.DEFAULT.withDeadlineAfter(30, TimeUnit.SECONDS), "app"));
+            assertEquals(Status.Code.UNAVAILABLE, refused.getStatus().getCode(), refused.toString());
+
+            for (int i = 0; i < renewed.length; i += 2) {
+                certificate(renewed[i + 1], certificates.resolve(renewed[i]));
+            }
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            assertEquals("second:first app", callThroughApplication(harness.context(), "app"));
+        }
+    }
+
+    private static void certificate(String resource, Path file) throws IOException {
+        try (InputStream certificate = GrpcReloadTest.class.getResourceAsStream("/mtls/" + resource)) {
+            Files.copy(certificate, file, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    @Test
+    void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
+        // a server outside the application, which leaves a stream open whatever the generations do
+        Server other = NettyServerBuilder.forPort(0)
+            .addService(ServerServiceDefinition.builder(Echo.SERVICE)
+                .addMethod(Echo.UNARY, ServerCalls.asyncUnaryCall((request, responses) -> {
+                    responses.onNext("other " + request);
+                    responses.onCompleted();
+                }))
+                .addMethod(Echo.STREAM, ServerCalls.asyncServerStreamingCall((request, responses) -> responses.onNext("other " + request)))
+                .build())
+            .build()
+            .start();
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of("grpc.channels.echo.target", "dns:///localhost:" + other.getPort()));
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            assertEquals("first:other app", callThroughApplication(harness.context(), "app"));
             ManagedChannel[] kept = {applicationChannel(harness.context())};
+            StreamRecorder stream = openStream(kept[0]);
+            awaitTrue("the stream is open", () -> stream.messages.contains("other hello"));
 
             // nothing of the next generation asks for a channel, so that it does not create the factory of the channels
             harness.source("example.EchoClient", """
@@ -562,10 +634,14 @@ class GrpcReloadTest {
             harness.source("example.EchoService", SERVICE.formatted("third"));
             harness.reload();
             assertEquals(3, harness.generation());
-            awaitTrue("the channel the second generation did not use is shut down", () -> kept[0].isShutdown());
+            // the stream is cancelled rather than left to keep the connection open
+            awaitTrue("the channel the second generation did not use is terminated", () -> kept[0].isTerminated());
+            assertEquals(Status.Code.UNAVAILABLE, stream.closed.get(30, TimeUnit.SECONDS).getCode());
             kept[0] = null;
 
             ReloadTck.assertRetiredGenerationsCollected(harness);
+        } finally {
+            other.shutdownNow();
         }
     }
 
@@ -791,8 +867,12 @@ class GrpcReloadTest {
     }
 
     private StreamRecorder openStream() {
+        return openStream(channel());
+    }
+
+    private static StreamRecorder openStream(ManagedChannel channel) {
         StreamRecorder stream = new StreamRecorder();
-        ClientCall<String, String> call = channel().newCall(Echo.STREAM, CallOptions.DEFAULT);
+        ClientCall<String, String> call = channel.newCall(Echo.STREAM, CallOptions.DEFAULT);
         call.start(stream, new Metadata());
         call.sendMessage("hello");
         call.halfClose();
