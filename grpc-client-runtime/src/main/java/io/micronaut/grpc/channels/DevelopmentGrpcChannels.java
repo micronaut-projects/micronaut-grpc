@@ -104,6 +104,11 @@ final class DevelopmentGrpcChannels {
     private final AtomicInteger holdThreads = new AtomicInteger();
     private final AtomicReference<@Nullable Executor> current = new AtomicReference<>();
     private @Nullable ExecutorService holdExecutor;
+    /**
+     * Whether the running generation already ended: it is told by both the factory of the channels, which a generation
+     * without a channel does not create, and {@link DevelopmentGrpcChannelsLifecycle}, in either order.
+     */
+    private boolean ended;
     private boolean closed;
     /**
      * Whether the channels terminated as this bean closed, after which its executor is shut down.
@@ -347,13 +352,24 @@ final class DevelopmentGrpcChannels {
     }
 
     /**
+     * Called as a generation that adopted this bean starts.
+     */
+    synchronized void generationStarted() {
+        ended = false;
+    }
+
+    /**
      * Called as a generation stops: the callbacks wait for the next generation's executor, and a channel the generation
-     * did not ask for is shut down.
+     * did not ask for is shut down. Only the first call of a generation shuts channels down.
      */
     void generationEnded() {
         current.set(null);
         List<ManagedChannel> unclaimed = new ArrayList<>();
         synchronized (this) {
+            if (ended) {
+                return;
+            }
+            ended = true;
             for (Iterator<Map.Entry<String, ManagedChannel>> iterator = channels.entrySet().iterator(); iterator.hasNext(); ) {
                 Map.Entry<String, ManagedChannel> entry = iterator.next();
                 if (!claimed.contains(entry.getKey())) {

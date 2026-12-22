@@ -540,6 +540,36 @@ class GrpcReloadTest {
     }
 
     @Test
+    void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of());
+            harness.source("example.EchoService", SERVICE.formatted("first"));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            assertEquals("first:first app", callThroughApplication(harness.context(), "app"));
+            ManagedChannel[] kept = {applicationChannel(harness.context())};
+
+            // nothing of the next generation asks for a channel, so that it does not create the factory of the channels
+            harness.source("example.EchoClient", """
+                package example;
+
+                @jakarta.inject.Singleton
+                public class EchoClient {
+                }
+                """);
+            harness.reload();
+            assertEquals(2, harness.generation());
+            harness.source("example.EchoService", SERVICE.formatted("third"));
+            harness.reload();
+            assertEquals(3, harness.generation());
+            awaitTrue("the channel the second generation did not use is shut down", () -> kept[0].isShutdown());
+            kept[0] = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        }
+    }
+
+    @Test
     void aStreamOfTheStoppedGenerationIsClosedAndTheNextOneServesANewStream() throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             // the stream keeps the stopping generation waiting this long
