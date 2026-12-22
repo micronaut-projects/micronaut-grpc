@@ -466,6 +466,16 @@ class GrpcReloadTest {
         assertChannelNotRetained(Map.of(DependencyChannelBuilderListener.ENABLED, "true"), null, null);
     }
 
+    @Test
+    void aChannelWithAnExecutorOfItsOwnIsNotRetained() throws Exception {
+        assertChannelNotRetained(Map.of("grpc.channels.echo.executor", "scheduled"), null, null);
+    }
+
+    @Test
+    void aChannelWithACircuitBreakerIsNotRetained() throws Exception {
+        assertChannelNotRetained(Map.of("grpc.channels.echo.circuit-breaker.enabled", "true"), null, null);
+    }
+
     private void assertChannelNotRetained(Map<String, String> extra, String className, String source) throws Exception {
         try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
             properties(harness, port, extra);
@@ -482,7 +492,7 @@ class GrpcReloadTest {
             harness.reload();
             assertEquals(2, harness.generation());
 
-            // the channel was built through a listener, which may have left a bean of the stopped generation on it
+            // the channel may have been given a bean of the stopped generation as it was built
             assertNotSame(firstChannel[0], applicationChannel(harness.context()));
             assertTrue(firstChannel[0].isShutdown(), "the channel that was not kept is shut down");
             assertEquals("second:first app", callThroughApplication(harness.context(), "app"));

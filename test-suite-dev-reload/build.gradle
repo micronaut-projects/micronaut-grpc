@@ -24,6 +24,8 @@ dependencies {
     testImplementation(mnTest.junit.jupiter.api)
     // converts the address of a channel, as an application with an HTTP server or client does
     testRuntimeOnly(mn.micronaut.http)
+    // provides the circuit breakers of the channels
+    testRuntimeOnly(mn.micronaut.retry)
     testRuntimeOnly(mnTest.junit.jupiter.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(mnLogging.logback.classic)
