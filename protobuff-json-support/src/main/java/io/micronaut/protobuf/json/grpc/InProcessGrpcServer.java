@@ -38,8 +38,11 @@ import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -71,11 +74,16 @@ public final class InProcessGrpcServer implements AutoCloseable {
                         List<ServerServiceDefinition> definitions,
                         List<ServerInterceptor> interceptors,
                         @Named(TaskExecutors.BLOCKING) ExecutorService executor) {
-        List<ServerServiceDefinition> all = new ArrayList<>(definitions);
+        // Of several services with the same name, the last one is used. The order is that of the application's gRPC server.
+        Map<String, ServerServiceDefinition> byName = new LinkedHashMap<>();
         for (BindableService service : bindableServices) {
-            all.add(service.bindService());
+            ServerServiceDefinition definition = service.bindService();
+            byName.put(definition.getServiceDescriptor().getName(), definition);
         }
-        this.services = List.copyOf(all);
+        for (ServerServiceDefinition definition : definitions) {
+            byName.put(definition.getServiceDescriptor().getName(), definition);
+        }
+        this.services = List.copyOf(byName.values());
 
         String name = "micronaut-grpc-in-process-" + UUID.randomUUID();
         InProcessServerBuilder builder = InProcessServerBuilder.forName(name).executor(executor);
@@ -102,8 +110,8 @@ public final class InProcessGrpcServer implements AutoCloseable {
     /**
      * Returns a channel for a call made on behalf of an HTTP request.
      *
-     * @param headers The headers of the HTTP request, sent as gRPC metadata except for hop-by-hop and transport headers,
-     *                {@code grpc-*} headers and binary ({@code -bin}) headers
+     * @param headers The headers of the HTTP request, sent as gRPC metadata except for hop-by-hop headers, including
+     *                those named by {@code Connection}, transport headers, {@code grpc-*} headers and binary ({@code -bin}) headers
      * @return The channel to the in-process server
      */
     public Channel channel(HttpHeaders headers) {
@@ -124,9 +132,10 @@ public final class InProcessGrpcServer implements AutoCloseable {
 
     private static Metadata metadata(HttpHeaders headers) {
         Metadata metadata = new Metadata();
+        Set<String> connectionOptions = connectionOptions(headers);
         for (String name : headers.names()) {
             String key = name.toLowerCase(Locale.ROOT);
-            if (EXCLUDED_HEADERS.contains(key) || key.startsWith(":") || key.startsWith("grpc-") || key.endsWith(Metadata.BINARY_HEADER_SUFFIX)) {
+            if (EXCLUDED_HEADERS.contains(key) || connectionOptions.contains(key) || key.startsWith(":") || key.startsWith("grpc-") || key.endsWith(Metadata.BINARY_HEADER_SUFFIX)) {
                 continue;
             }
             Metadata.Key<String> metadataKey;
@@ -140,5 +149,18 @@ public final class InProcessGrpcServer implements AutoCloseable {
             }
         }
         return metadata;
+    }
+
+    /**
+     * @return The lower case names of the headers that the {@code Connection} header declares as hop-by-hop
+     */
+    private static Set<String> connectionOptions(HttpHeaders headers) {
+        Set<String> options = new HashSet<>();
+        for (String value : headers.getAll(HttpHeaders.CONNECTION)) {
+            for (String option : value.split(",")) {
+                options.add(option.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return options;
     }
 }

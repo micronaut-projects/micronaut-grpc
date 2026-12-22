@@ -114,8 +114,9 @@ public final class GrpcWebController {
     }
 
     /**
-     * Answers a failed invocation in gRPC-Web framing. A gRPC status raised by the service, either passed to
-     * {@code onError} or thrown, is sent as is. Any other failure is sent as {@code INTERNAL} without its message.
+     * Answers a failed invocation in gRPC-Web framing. The status of the call is sent as is: the one that the service
+     * passes to {@code onError}, or {@code UNKNOWN} if the service throws an exception, even one that has a status. A
+     * failure outside the call is sent as {@code INTERNAL} without its message.
      */
     private MutableHttpResponse<byte[]> failureResponse(Throwable failure, String responseContentType) {
         Status status = Status.fromThrowable(failure);

@@ -1,5 +1,6 @@
 package io.micronaut.protobuf.json
 
+import com.google.protobuf.Message
 import io.grpc.Metadata
 import io.grpc.ServerCall
 import io.grpc.ServerCallHandler
@@ -11,6 +12,9 @@ import io.micronaut.context.annotation.Requires
 import io.micronaut.grpc.annotation.GrpcRestJsonExposed
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.client.HttpClient
+import io.micronaut.protobuf.transcoding.library.Book
+import io.micronaut.protobuf.transcoding.library.LibraryServiceGrpc
+import io.micronaut.protobuf.transcoding.library.ListBooksRequest
 import io.micronaut.runtime.server.EmbeddedServer
 import jakarta.inject.Singleton
 import org.example.grpc.NamingGrpc
@@ -31,6 +35,7 @@ class GrpcWebInterceptorSpec extends Specification {
             'spec.name'                               : 'GrpcWebInterceptorSpec',
             'grpc.server.port'                        : '${random.port}',
             'micronaut.grpc.json.max-response-bytes'  : 100,
+            'micronaut.grpc.json.max-response-messages': 3,
             // The service runs on this executor too, so a request that kept its thread while waiting would time out.
             'micronaut.executors.blocking.type'       : 'fixed',
             'micronaut.executors.blocking.n-threads'  : 1,
@@ -79,19 +84,36 @@ class GrpcWebInterceptorSpec extends Specification {
         call('URLLookup', 'a' * 200, 'Bearer secret').contains("grpc-status:8\r\n")
     }
 
+    void "a stream of #messages messages ends with status #status when the limit is 3"() {
+        when:
+        String trailers = call('library.v1.LibraryService/StreamBooks', ListBooksRequest.newBuilder().setPageSize(messages).build(), 'Bearer secret')
+
+        then:
+        trailers.contains("grpc-status:$status\r\n")
+
+        where:
+        messages | status
+        3        | 0
+        4        | 8
+    }
+
+    private String call(String method, String name, String authorization) {
+        call("org.example.grpc.Naming/$method", NamingRequest.newBuilder().setName(name).build(), authorization)
+    }
+
     /**
      * @return The trailers of the call
      */
-    private String call(String method, String name, String authorization) {
-        byte[] message = NamingRequest.newBuilder().setName(name).build().toByteArray()
+    private String call(String path, Message request, String authorization) {
+        byte[] message = request.toByteArray()
         byte[] payload = ByteBuffer.allocate(5 + message.length).put((byte) 0).putInt(message.length).put(message).array()
-        def request = HttpRequest.POST("/grpc-web/org.example.grpc.Naming/$method", payload)
+        def httpRequest = HttpRequest.POST("/grpc-web/$path", payload)
                 .header('content-type', 'application/grpc-web+proto')
                 .header('accept', 'application/grpc-web+proto')
         if (authorization != null) {
-            request.header('authorization', authorization)
+            httpRequest.header('authorization', authorization)
         }
-        ByteBuffer buffer = ByteBuffer.wrap(client.toBlocking().exchange(request, byte[]).body())
+        ByteBuffer buffer = ByteBuffer.wrap(client.toBlocking().exchange(httpRequest, byte[]).body())
         while (true) {
             boolean trailer = (buffer.get() & 0x80) != 0
             byte[] frame = new byte[buffer.getInt()]
@@ -112,6 +134,18 @@ class GrpcWebInterceptorSpec extends Specification {
         void uRLLookup(NamingRequest request, StreamObserver<NamingResponse> observer) {
             calls++
             observer.onNext(NamingResponse.newBuilder().setName(request.name).build())
+            observer.onCompleted()
+        }
+    }
+
+    @Singleton
+    @Requires(property = 'spec.name', value = 'GrpcWebInterceptorSpec')
+    static class StreamingLibrary extends LibraryServiceGrpc.LibraryServiceImplBase {
+
+        @GrpcRestJsonExposed
+        @Override
+        void streamBooks(ListBooksRequest request, StreamObserver<Book> observer) {
+            request.pageSize.times { observer.onNext(Book.newBuilder().setTitle('a').build()) }
             observer.onCompleted()
         }
     }

@@ -62,7 +62,7 @@ Text requests use the same frames, base64-encoded for browser compatibility.
 
 A gRPC-Web call is dispatched in-process to the gRPC service, through the `ServerInterceptor` beans of the application. Interceptors that authenticate or authorize calls, including the `grpc.server.security.intercept-method-map` rules of xref:serverSecurity.adoc[gRPC Server Security], therefore apply to gRPC-Web calls as well.
 
-The HTTP request headers become gRPC metadata, except for hop-by-hop and transport headers, `grpc-*` headers and binary (`-bin`) headers.
+The HTTP request headers become gRPC metadata, except for hop-by-hop headers (including those named by the `Connection` header), transport headers, `grpc-*` headers and binary (`-bin`) headers.
 
 == Request Format
 
