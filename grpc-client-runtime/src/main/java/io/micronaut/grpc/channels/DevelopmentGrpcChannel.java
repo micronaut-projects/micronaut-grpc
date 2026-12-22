@@ -332,18 +332,18 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
         /**
          * The call on the kept channel, or the one that stands for it once refused.
          */
-        private volatile ClientCall<Q, R> delegate;
+        private final AtomicReference<ClientCall<Q, R>> delegate;
         private boolean started;
         private volatile boolean retired;
 
         Call(ClientCall<Q, R> delegate, Executor callExecutor) {
-            this.delegate = delegate;
+            this.delegate = new AtomicReference<>(delegate);
             this.callExecutor = callExecutor;
         }
 
         @Override
         protected ClientCall<Q, R> delegate() {
-            return delegate;
+            return delegate.get();
         }
 
         @Override
@@ -356,8 +356,9 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
                 }
             }
             if (refused) {
-                delegate = new RefusedCall<>(executor, dispatcher, callExecutor);
-                delegate.start(responseListener, headers);
+                ClientCall<Q, R> refusedCall = new RefusedCall<>(executor, dispatcher, callExecutor);
+                delegate.set(refusedCall);
+                refusedCall.start(responseListener, headers);
                 return;
             }
             try {
