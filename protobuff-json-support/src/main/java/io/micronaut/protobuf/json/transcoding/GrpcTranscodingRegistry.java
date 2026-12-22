@@ -19,43 +19,27 @@ import com.google.api.AnnotationsProto;
 import com.google.api.HttpRule;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.DynamicMessage;
-import io.grpc.BindableService;
-import io.grpc.ManagedChannel;
 import io.grpc.MethodDescriptor;
-import io.grpc.Server;
-import io.grpc.ServerInterceptor;
-import io.grpc.ServerInterceptors;
 import io.grpc.ServerServiceDefinition;
-import io.grpc.inprocess.InProcessChannelBuilder;
-import io.grpc.inprocess.InProcessServerBuilder;
 import io.grpc.protobuf.ProtoMethodDescriptorSupplier;
 import io.grpc.protobuf.ProtoUtils;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Internal;
-import io.micronaut.core.order.OrderUtil;
 import io.micronaut.core.util.StringUtils;
-import io.micronaut.scheduling.TaskExecutors;
-import jakarta.annotation.PreDestroy;
-import jakarta.inject.Named;
+import io.micronaut.protobuf.json.grpc.InProcessGrpcServer;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.TimeUnit;
 
 /**
- * Finds the unary gRPC methods that declare {@code google.api.http} rules and serves them through an in-process gRPC
- * server built from the same service and interceptor beans as the application's gRPC server.
+ * Finds the unary gRPC methods that declare {@code google.api.http} rules.
  *
  * <p>The rules are read from the protobuf descriptors that {@code protoc}-generated services expose; no reflection is
  * used. Requests and responses are {@link DynamicMessage} instances, so no generated message classes are needed.</p>
@@ -65,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 @Internal
 @Singleton
 @Requires(property = GrpcTranscodingConfiguration.ENABLED, value = StringUtils.TRUE)
-final class GrpcTranscodingRegistry implements AutoCloseable {
+final class GrpcTranscodingRegistry {
 
     private static final Logger LOG = LoggerFactory.getLogger(GrpcTranscodingRegistry.class);
     /**
@@ -74,39 +58,16 @@ final class GrpcTranscodingRegistry implements AutoCloseable {
     private static final String ANY_METHOD = "*";
 
     private final List<TranscodedMethod> methods;
-    private final Server server;
-    private final ManagedChannel channel;
 
-    GrpcTranscodingRegistry(List<BindableService> services,
-                            List<ServerServiceDefinition> definitions,
-                            List<ServerInterceptor> interceptors,
-                            @Named(TaskExecutors.BLOCKING) ExecutorService executor) {
-        List<ServerServiceDefinition> all = new ArrayList<>(definitions);
-        for (BindableService service : services) {
-            all.add(service.bindService());
-        }
+    GrpcTranscodingRegistry(InProcessGrpcServer server) {
         List<TranscodedMethod> found = new ArrayList<>();
-        for (ServerServiceDefinition definition : all) {
+        for (ServerServiceDefinition definition : server.services()) {
             collect(definition, found);
         }
         // Prefer the more specific template when several match the same request
         found.sort(Comparator.comparingInt((TranscodedMethod m) -> m.template().literalLength()).reversed()
             .thenComparing(m -> m.template().multiSegment()));
         this.methods = List.copyOf(found);
-
-        String name = "micronaut-grpc-transcoding-" + UUID.randomUUID();
-        InProcessServerBuilder builder = InProcessServerBuilder.forName(name).executor(executor);
-        List<ServerInterceptor> ordered = new ArrayList<>(interceptors);
-        OrderUtil.reverseSort(ordered);
-        for (ServerServiceDefinition definition : all) {
-            builder.addService(ServerInterceptors.intercept(definition, ordered));
-        }
-        try {
-            this.server = builder.build().start();
-        } catch (IOException e) {
-            throw new UncheckedIOException("Unable to start the in-process gRPC server for REST transcoding", e);
-        }
-        this.channel = InProcessChannelBuilder.forName(name).directExecutor().build();
         if (LOG.isDebugEnabled()) {
             for (TranscodedMethod method : methods) {
                 LOG.debug("Transcoding {} {} to {}", method.httpMethod(), method.template().template(), method.grpcMethod().getFullMethodName());
@@ -119,13 +80,6 @@ final class GrpcTranscodingRegistry implements AutoCloseable {
      */
     List<TranscodedMethod> methods() {
         return methods;
-    }
-
-    /**
-     * @return The channel to the in-process server
-     */
-    ManagedChannel channel() {
-        return channel;
     }
 
     /**
@@ -151,18 +105,6 @@ final class GrpcTranscodingRegistry implements AutoCloseable {
             }
         }
         return wildcard;
-    }
-
-    @Override
-    @PreDestroy
-    public void close() {
-        channel.shutdownNow();
-        server.shutdownNow();
-        try {
-            server.awaitTermination(5, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
     }
 
     private static void collect(ServerServiceDefinition definition, List<TranscodedMethod> found) {

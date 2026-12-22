@@ -30,8 +30,7 @@ import io.micronaut.http.annotation.Post;
 import io.micronaut.http.exceptions.HttpStatusException;
 import io.grpc.Status;
 import io.micronaut.protobuf.json.exception.MethodNotFoundException;
-import io.micronaut.protobuf.json.exception.ServiceNotFoundException;
-import io.micronaut.protobuf.json.grpc.GrpcProxyService;
+import io.micronaut.protobuf.json.grpc.GrpcWebInvoker;
 import io.micronaut.scheduling.TaskExecutors;
 import io.micronaut.scheduling.annotation.ExecuteOn;
 import jakarta.inject.Singleton;
@@ -44,13 +43,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
 
 /**
- * HTTP/1.1 bridge that exposes annotated gRPC services via the gRPC-Web wire protocol.
+ * HTTP/1.1 bridge that exposes annotated gRPC services via the gRPC-Web wire protocol. Calls go through the
+ * {@link io.grpc.ServerInterceptor} beans of the application, with the HTTP request headers as metadata.
  */
 @Experimental
 @Singleton
-// The proxy call waits for the service to complete its response observer, so it must not run on the event loop.
+// Parsing the request can take a while for large messages, so it does not run on the event loop.
 @ExecuteOn(TaskExecutors.BLOCKING)
 @Controller("/${micronaut.grpc.web.path:`grpc-web`}")
 public final class GrpcWebController {
@@ -67,10 +69,10 @@ public final class GrpcWebController {
     private static final byte TRAILER_FRAME = (byte) 0x80;
     private static final byte COMPRESSED_FRAME = 0x01;
 
-    private final GrpcProxyService grpcProxyService;
+    private final GrpcWebInvoker invoker;
 
-    public GrpcWebController(GrpcProxyService grpcProxyService) {
-        this.grpcProxyService = grpcProxyService;
+    public GrpcWebController(GrpcWebInvoker invoker) {
+        this.invoker = invoker;
     }
 
     @Post(
@@ -78,36 +80,44 @@ public final class GrpcWebController {
         consumes = {GRPC_WEB, GRPC_WEB_PROTO, GRPC_WEB_TEXT, GRPC_WEB_TEXT_PROTO},
         produces = {GRPC_WEB, GRPC_WEB_PROTO, GRPC_WEB_TEXT, GRPC_WEB_TEXT_PROTO}
     )
-    public HttpResponse<byte[]> invokeMethod(@PathVariable String serviceName,
-                                             @PathVariable String methodName,
-                                             @Body byte[] requestBody,
-                                             @Header(HttpHeaders.CONTENT_TYPE) String contentType) {
+    public CompletionStage<HttpResponse<byte[]>> invokeMethod(@PathVariable String serviceName,
+                                                              @PathVariable String methodName,
+                                                              @Body byte[] requestBody,
+                                                              @Header(HttpHeaders.CONTENT_TYPE) String contentType,
+                                                              HttpHeaders headers) {
         String responseContentType = responseContentType(contentType);
         boolean textEncoded = responseContentType.startsWith(GRPC_WEB_TEXT);
         try {
             byte[] grpcPayload = decodeRequestBody(requestBody, textEncoded);
-            Message requestMessage = grpcProxyService.parseRequestMessage(serviceName, methodName, extractMessage(grpcPayload));
-            List<Message> responses = grpcProxyService.invokeProtobufMethod(serviceName, methodName, requestMessage);
-            return response(responses, Status.Code.OK.value(), null, responseContentType);
-        } catch (MethodNotFoundException | ServiceNotFoundException e) {
-            return response(List.of(), Status.Code.UNIMPLEMENTED.value(), e.getMessage(), responseContentType);
-        } catch (MalformedRequestException e) {
-            return response(List.of(), Status.Code.INVALID_ARGUMENT.value(), e.getMessage(), responseContentType);
-        } catch (HttpStatusException e) {
-            if (e.getStatus().getCode() < HttpStatus.INTERNAL_SERVER_ERROR.getCode()) {
-                return response(List.of(), Status.Code.INVALID_ARGUMENT.value(), e.getMessage(), responseContentType);
-            }
-            return failureResponse(e, responseContentType);
+            Message requestMessage = invoker.parseRequest(serviceName, methodName, extractMessage(grpcPayload));
+            return invoker.invoke(serviceName, methodName, requestMessage, headers)
+                .handle((responses, failure) -> failure == null
+                    ? response(responses, Status.Code.OK.value(), null, responseContentType)
+                    : failureResponse(failure, responseContentType));
         } catch (RuntimeException e) {
-            return failureResponse(e, responseContentType);
+            return CompletableFuture.completedFuture(requestFailureResponse(e, responseContentType));
         }
+    }
+
+    /**
+     * Answers a request that could not be turned into a gRPC call.
+     */
+    private HttpResponse<byte[]> requestFailureResponse(RuntimeException failure, String responseContentType) {
+        if (failure instanceof MethodNotFoundException) {
+            return response(List.of(), Status.Code.UNIMPLEMENTED.value(), failure.getMessage(), responseContentType);
+        }
+        if (failure instanceof MalformedRequestException
+            || failure instanceof HttpStatusException e && e.getStatus().getCode() < HttpStatus.INTERNAL_SERVER_ERROR.getCode()) {
+            return response(List.of(), Status.Code.INVALID_ARGUMENT.value(), failure.getMessage(), responseContentType);
+        }
+        return failureResponse(failure, responseContentType);
     }
 
     /**
      * Answers a failed invocation in gRPC-Web framing. A gRPC status raised by the service, either passed to
      * {@code onError} or thrown, is sent as is. Any other failure is sent as {@code INTERNAL} without its message.
      */
-    private MutableHttpResponse<byte[]> failureResponse(RuntimeException failure, String responseContentType) {
+    private MutableHttpResponse<byte[]> failureResponse(Throwable failure, String responseContentType) {
         Status status = Status.fromThrowable(failure);
         if (status.getCode() == Status.Code.UNKNOWN && status.getCause() == failure) {
             // No gRPC status anywhere in the cause chain.
