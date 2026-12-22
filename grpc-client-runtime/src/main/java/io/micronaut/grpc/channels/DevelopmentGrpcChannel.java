@@ -67,6 +67,10 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
      * The executor of the generation.
      */
     private final ExecutorService executor;
+    /**
+     * Runs what must not wait for a thread of the generation.
+     */
+    private final Executor dispatcher;
     private final Object lock = new Object();
     /**
      * Held to shut the kept channel down, and to end the generation, which can no longer do so from then on. Not the
@@ -88,11 +92,14 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
 
     /**
      * @param kept The kept channel
-     * @param executor The executor of the generation, which closes the calls it is refused
+     * @param executor The executor of the generation
+     * @param dispatcher Hands the calls the generation is refused over to be closed, on threads that are not those of
+     *                   the generation
      */
-    DevelopmentGrpcChannel(ManagedChannel kept, ExecutorService executor) {
+    DevelopmentGrpcChannel(ManagedChannel kept, ExecutorService executor, Executor dispatcher) {
         this.kept = kept;
         this.executor = executor;
+        this.dispatcher = dispatcher;
     }
 
     /**
@@ -349,7 +356,7 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
                 }
             }
             if (refused) {
-                delegate = new RefusedCall<>(executor, callExecutor);
+                delegate = new RefusedCall<>(executor, dispatcher, callExecutor);
                 delegate.start(responseListener, headers);
                 return;
             }
@@ -407,31 +414,36 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
      */
     private static final class RefusedCall<Q, R> extends ClientCall<Q, R> {
         private final ExecutorService generationExecutor;
+        private final Executor dispatcher;
         private final Executor callExecutor;
 
-        RefusedCall(ExecutorService generationExecutor, Executor callExecutor) {
+        RefusedCall(ExecutorService generationExecutor, Executor dispatcher, Executor callExecutor) {
             this.generationExecutor = generationExecutor;
+            this.dispatcher = dispatcher;
             this.callExecutor = callExecutor;
         }
 
         /**
          * Closes the call on its executor, as a channel that is shut down does, while the generation stops. It is
-         * handed over by the executor of the generation, so that a listener that starts a call each time one closes
-         * is never called from within itself, whatever the executor of the call. Once the executor of the generation
-         * is shut down, this throws: such a listener would otherwise go on without end, in a process that outlives
-         * its generation.
+         * handed over by the dispatcher, so that a listener that starts a call each time one closes is never called
+         * from within itself, whatever the executor of the call, and so that a call that blocks a thread of the
+         * generation until it closes does not wait for that thread. Once the executor of the generation is shut down,
+         * this throws: such a listener would otherwise go on without end, in a process that outlives its generation.
          */
         @Override
         public void start(Listener<R> responseListener, Metadata headers) {
             Status status = Status.UNAVAILABLE.withDescription(STOPPED);
+            if (generationExecutor.isShutdown()) {
+                throw status.asRuntimeException();
+            }
             AtomicBoolean told = new AtomicBoolean();
             Runnable close = () -> {
                 if (told.compareAndSet(false, true)) {
-                    responseListener.onClose(status, new Metadata());
+                    close(responseListener, status);
                 }
             };
             try {
-                generationExecutor.execute(() -> {
+                dispatcher.execute(() -> {
                     try {
                         callExecutor.execute(close);
                     } catch (RejectedExecutionException e) {
@@ -441,6 +453,18 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
                 });
             } catch (RejectedExecutionException e) {
                 throw status.withCause(e).asRuntimeException();
+            }
+        }
+
+        private void close(Listener<R> responseListener, Status status) {
+            try {
+                responseListener.onClose(status, new Metadata());
+            } catch (RuntimeException e) {
+                if (!generationExecutor.isShutdown()) {
+                    throw e;
+                }
+                // such as another call it starts, now that this throws
+                LOG.debug("The listener of a refused gRPC call of the stopped generation failed", e);
             }
         }
 

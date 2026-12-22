@@ -818,6 +818,41 @@ class GrpcReloadTest {
         }
     }
 
+    @Test
+    void aBlockingCallOfAWatcherOfAStoppedGenerationIsRefusedWhenItsExecutorHasASingleThread() throws Exception {
+        Server other = otherServer(NettyServerBuilder.forPort(0));
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of(
+                "grpc.channels.echo.target", "dns:///localhost:" + other.getPort(),
+                "micronaut.executors.io.type", "fixed",
+                "micronaut.executors.io.n-threads", "1"
+            ));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            assertEquals("first:other app", callThroughApplication(harness.context(), "app"));
+            ManagedChannel firstGeneration = injectedChannel(harness.context());
+            assertEquals(GENERATION_CHANNEL, firstGeneration.getClass().getName());
+            CompletableFuture<Status.Code> refused = new CompletableFuture<>();
+            // told of the shutdown on the only thread of the executor, which the call then blocks
+            firstGeneration.notifyWhenStateChanged(ConnectivityState.READY, () -> {
+                try {
+                    ClientCalls.blockingUnaryCall(firstGeneration, Echo.UNARY, CallOptions.DEFAULT, "blocking");
+                    refused.complete(Status.Code.OK);
+                } catch (StatusRuntimeException e) {
+                    refused.complete(e.getStatus().getCode());
+                }
+            });
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            assertEquals(Status.Code.UNAVAILABLE, refused.get(30, TimeUnit.SECONDS));
+            assertEquals("second:other app", callThroughApplication(harness.context(), "app"));
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
     /**
      * Watches the channel of the running generation, without a reference to it left on the stack of the test.
      */

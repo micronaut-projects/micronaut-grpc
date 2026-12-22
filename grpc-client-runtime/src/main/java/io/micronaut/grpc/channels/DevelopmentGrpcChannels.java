@@ -149,7 +149,7 @@ final class DevelopmentGrpcChannels {
         }
         ManagedChannel kept = channel(key);
         if (kept != null) {
-            return new DevelopmentGrpcChannel(kept, generationExecutor);
+            return new DevelopmentGrpcChannel(kept, generationExecutor, this::dispatch);
         }
         return build(key, context.createBean(NettyChannelBuilder.class, target), generationExecutor);
     }
@@ -334,7 +334,7 @@ final class DevelopmentGrpcChannels {
         if (unused != null) {
             unused.shutdown();
         }
-        return new DevelopmentGrpcChannel(kept, generationExecutor);
+        return new DevelopmentGrpcChannel(kept, generationExecutor, this::dispatch);
     }
 
     /**
@@ -438,6 +438,17 @@ final class DevelopmentGrpcChannels {
         if (hold != null) {
             hold.shutdown();
         }
+    }
+
+    /**
+     * Runs a task on a thread of this bean, or rejects it once this bean shut them down.
+     */
+    private void dispatch(Runnable task) {
+        Executor hold = holdExecutor();
+        if (!(hold instanceof ExecutorService)) {
+            throw new RejectedExecutionException("The gRPC channels of the development mode are closed");
+        }
+        hold.execute(task);
     }
 
     private synchronized Executor holdExecutor() {
