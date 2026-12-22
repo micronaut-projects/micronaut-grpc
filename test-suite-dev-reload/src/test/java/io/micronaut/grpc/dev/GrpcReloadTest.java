@@ -177,6 +177,52 @@ class GrpcReloadTest {
         }
         """;
 
+    /**
+     * Opens a stream on the channel of the client, and leaves it open.
+     */
+    private static final String STREAM_CLIENT = """
+        package example;
+
+        import io.grpc.CallOptions;
+        import io.grpc.ClientCall;
+        import io.grpc.Metadata;
+        import io.grpc.Status;
+        import io.micronaut.grpc.dev.Echo;
+        import jakarta.inject.Singleton;
+
+        import java.util.Map;
+        import java.util.concurrent.ConcurrentHashMap;
+
+        @Singleton
+        public class StreamClient {
+            private final Map<String, Object> events = new ConcurrentHashMap<>();
+
+            public StreamClient(EchoClient client) {
+                ClientCall<String, String> call = client.channel().newCall(Echo.STREAM, CallOptions.DEFAULT);
+                call.start(new Listener(), new Metadata());
+                call.sendMessage("hello");
+                call.halfClose();
+                call.request(Integer.MAX_VALUE);
+            }
+
+            public Map<String, Object> events() {
+                return events;
+            }
+
+            private final class Listener extends ClientCall.Listener<String> {
+                @Override
+                public void onMessage(String message) {
+                    events.put(message, true);
+                }
+
+                @Override
+                public void onClose(Status status, Metadata trailers) {
+                    events.put("closed", status.getCode().name());
+                }
+            }
+        }
+        """;
+
     private static final String CLIENT_INTERCEPTOR = """
         package example;
 
@@ -649,6 +695,48 @@ class GrpcReloadTest {
     }
 
     @Test
+    void aStreamLeftOpenOnARetainedChannelIsCancelledAndTheNextGenerationCallsOnTheSameChannel() throws Exception {
+        Server other = otherServer(NettyServerBuilder.forPort(0));
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of("grpc.channels.echo.target", "dns:///localhost:" + other.getPort()));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.source("example.StreamClient", STREAM_CLIENT);
+            harness.start();
+            ManagedChannel[] kept = {applicationChannel(harness.context())};
+            // listened to by a class of the application, which the open stream keeps reachable
+            Map<String, Object> events = events(harness.context());
+            awaitTrue("the stream is open", () -> events.containsKey("other hello"));
+            assertFalse(events.containsKey("closed"));
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            // the next generation leaves no stream open
+            harness.source("example.StreamClient", """
+                package example;
+
+                class StreamClient {
+                }
+                """);
+            harness.reload();
+            assertEquals(2, harness.generation());
+            awaitTrue("the stream of the stopped generation is closed", () -> events.containsKey("closed"));
+            assertEquals("CANCELLED", events.get("closed"));
+            assertSame(kept[0], applicationChannel(harness.context()));
+            assertFalse(kept[0].isShutdown());
+            assertEquals("second:other app", callThroughApplication(harness.context(), "app"));
+            kept[0] = null;
+
+            ReloadTck.assertRetiredGenerationsCollected(harness);
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> events(ApplicationContext context) {
+        return (Map<String, Object>) invoke(bean(context, "example.StreamClient"), "events");
+    }
+
+    @Test
     void aChannelIsShutDownWhenTheNextGenerationInjectsNoneAtAll() throws Exception {
         // a server outside the application, which leaves a stream open whatever the generations do
         Server other = otherServer(NettyServerBuilder.forPort(0));
@@ -659,8 +747,6 @@ class GrpcReloadTest {
             harness.start();
             assertEquals("first:other app", callThroughApplication(harness.context(), "app"));
             ManagedChannel[] kept = {applicationChannel(harness.context())};
-            StreamRecorder stream = openStream(kept[0]);
-            awaitTrue("the stream is open", () -> stream.messages.contains("other hello"));
 
             // nothing of the next generation asks for a channel, so that it does not create the factory of the channels
             harness.source("example.EchoClient", """
@@ -672,6 +758,9 @@ class GrpcReloadTest {
                 """);
             harness.reload();
             assertEquals(2, harness.generation());
+            // opened now, as the calls of the first generation were closed with it
+            StreamRecorder stream = openStream(kept[0]);
+            awaitTrue("the stream is open", () -> stream.messages.contains("other hello"));
             harness.source("example.EchoService", SERVICE.formatted("third"));
             harness.reload();
             assertEquals(3, harness.generation());

@@ -23,10 +23,13 @@ import io.micronaut.core.annotation.Internal;
 import jakarta.annotation.PreDestroy;
 import org.jspecify.annotations.Nullable;
 
+import java.util.List;
+
 /**
- * Tells the channels kept from the previous generation, in development mode, that a generation starts and ends. The
- * factory of the channels is only created by a generation that injects one: without this bean, the channels kept for a
- * generation that injects none would stay open, with their connections, until the development runtime closes.
+ * Tells the channels kept from the previous generation, in development mode, that a generation without a channel ends.
+ * The factory of the channels tells them otherwise, once the beans that call on them are destroyed, but it is only
+ * created by a generation that injects a channel: without this bean, the channels kept for a generation that injects
+ * none would stay open, with their connections, until the development runtime closes.
  *
  * <p>The kept channels are looked up among the beans the context adopted, rather than injected, so that an application
  * that uses no channel does not create them.</p>
@@ -40,10 +43,13 @@ import org.jspecify.annotations.Nullable;
 final class DevelopmentGrpcChannelsLifecycle {
 
     /**
-     * The channels kept from the previous generation, if any. Those the first generation creates are told by the
-     * factory that asks for them.
+     * The channels kept from the previous generation, if any.
      */
     private final @Nullable DevelopmentGrpcChannels adopted;
+    /**
+     * Whether the generation created the factory of the channels, which then tells them that it ends.
+     */
+    private volatile boolean factoryCreated;
 
     /**
      * @param beanContext The context of the generation
@@ -53,15 +59,19 @@ final class DevelopmentGrpcChannelsLifecycle {
             .map(BeanRegistration::getBean)
             .findFirst()
             .orElse(null);
-        if (adopted != null) {
-            adopted.generationStarted();
-        }
+    }
+
+    /**
+     * Called as the factory of the channels of the generation is created.
+     */
+    void factoryCreated() {
+        factoryCreated = true;
     }
 
     @PreDestroy
     void generationEnded() {
-        if (adopted != null) {
-            adopted.generationEnded();
+        if (adopted != null && !factoryCreated) {
+            adopted.generationEnded(List.of());
         }
     }
 }

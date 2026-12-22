@@ -80,6 +80,9 @@ public class GrpcManagedChannelFactory implements AutoCloseable {
     public GrpcManagedChannelFactory(ApplicationContext beanContext) {
         this.beanContext = beanContext;
         this.developmentChannels = beanContext.findBean(DevelopmentGrpcChannels.class).orElse(null);
+        if (developmentChannels != null) {
+            beanContext.findBean(DevelopmentGrpcChannelsLifecycle.class).ifPresent(DevelopmentGrpcChannelsLifecycle::factoryCreated);
+        }
     }
 
     /**
@@ -194,7 +197,7 @@ public class GrpcManagedChannelFactory implements AutoCloseable {
     @PreDestroy
     public void close() {
         if (developmentChannels != null) {
-            // shuts down those not kept for the next generation
+            // shuts down those not kept for the next generation, and cancels the calls left open on the others
             developmentChannels.generationEnded(channels.values());
             channels.clear();
             return;

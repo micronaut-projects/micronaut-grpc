@@ -72,7 +72,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * <p>Retained across restarts until a change under {@value GrpcDefaultManagedChannelConfiguration#PREFIX} or
  * {@value GrpcManagedChannelConfiguration#PREFIX}, which configure the channels: the next generation then builds its
  * own, and these are shut down with the stopped context. A channel no generation asked for while it ran is shut down
- * as that generation stops.</p>
+ * as that generation stops, and a call still open on a kept channel then, such as a stream, is cancelled.</p>
  *
  * @author graemerocher
  * @since 5.3.0
@@ -92,7 +92,8 @@ final class DevelopmentGrpcChannels {
     private static final Set<String> SURVIVING_LISTENERS = Set.of("io.micronaut.grpc.discovery.GrpcNameResolverProvider$ManagedChannelBuilderListener");
 
     /**
-     * How long the calls of a channel that is no longer kept may take to finish before they are cancelled.
+     * How long the calls of a stopping generation, or of a channel that is no longer kept, may take to finish before
+     * they are cancelled.
      */
     private static final long DRAIN_NANOS = TimeUnit.SECONDS.toNanos(1);
     /**
@@ -106,14 +107,10 @@ final class DevelopmentGrpcChannels {
     private final Map<String, ManagedChannel> channels = new LinkedHashMap<>();
     private final Set<String> claimed = new HashSet<>();
     private final Executor executor = new GenerationExecutor();
+    private final DevelopmentGrpcCalls calls = new DevelopmentGrpcCalls();
     private final AtomicInteger holdThreads = new AtomicInteger();
     private final AtomicReference<@Nullable Executor> current = new AtomicReference<>();
     private @Nullable ExecutorService holdExecutor;
-    /**
-     * Whether the running generation already ended: it is told by both the factory of the channels, which a generation
-     * without a channel does not create, and {@link DevelopmentGrpcChannelsLifecycle}, in either order.
-     */
-    private boolean ended;
     private boolean closed;
     /**
      * Whether the channels terminated as this bean closed, after which its executor is shut down.
@@ -310,6 +307,8 @@ final class DevelopmentGrpcChannels {
      */
     private ManagedChannel build(String key, NettyChannelBuilder builder) {
         builder.executor(executor);
+        // given last, so that it sees the calls as the application makes them
+        builder.intercept(calls);
         // built on a thread of this bean: gRPC keeps the stack the channel was built from, as its allocation site, for
         // as long as the channel lives, and a stack through the application's classes would keep its generation
         ManagedChannel channel = CompletableFuture.supplyAsync(builder::build, holdExecutor()).join();
@@ -349,21 +348,23 @@ final class DevelopmentGrpcChannels {
             released = channels.remove(key);
         }
         if (released != null) {
-            drain(List.of(released));
+            drain(List.of(released), System.nanoTime() + DRAIN_NANOS);
         }
     }
 
     /**
      * Shuts channels down, and cancels the calls that do not finish in time: nothing refers to these channels anymore,
      * so that a call left running, such as a stream to another server, would keep its connection open for good.
+     * Returns once the channels terminated, which the cancelled calls are given some time for: a channel that is not
+     * kept closes its calls on the executor of the generation, which stops next, and never terminates without it.
      */
-    private static void drain(List<ManagedChannel> released) {
+    private static void drain(List<ManagedChannel> released, long deadline) {
         released.forEach(ManagedChannel::shutdown);
-        long deadline = System.nanoTime() + DRAIN_NANOS;
         try {
-            for (ManagedChannel channel : released) {
-                if (!channel.awaitTermination(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)) {
-                    channel.shutdownNow();
+            if (!awaitTermination(released, deadline)) {
+                released.forEach(ManagedChannel::shutdownNow);
+                if (!awaitTermination(released, System.nanoTime() + DRAIN_NANOS)) {
+                    LOG.debug("gRPC channels did not terminate in time: {}", released);
                 }
             }
         } catch (InterruptedException e) {
@@ -372,51 +373,38 @@ final class DevelopmentGrpcChannels {
         }
     }
 
+    private static boolean awaitTermination(List<ManagedChannel> released, long deadline) throws InterruptedException {
+        boolean terminated = true;
+        for (ManagedChannel channel : released) {
+            terminated &= channel.awaitTermination(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+        }
+        return terminated;
+    }
+
     /**
-     * Called as the factory of the channels of a generation closes: ends the generation, and shuts down the channels
-     * the factory built for it alone, whose calls would otherwise keep the generation, and their connections, for as
-     * long as they are left running.
+     * Called once as a generation stops: the callbacks wait for the next generation's executor, and the channels that
+     * are not kept for the next generation are shut down, those built for this one alone and those it did not ask for.
+     * The calls still open on the kept ones are cancelled once they had the time to finish.
      *
      * @param generationChannels The channels of the generation, kept here or not
      */
     void generationEnded(Collection<ManagedChannel> generationChannels) {
-        List<ManagedChannel> own = new ArrayList<>(generationChannels);
-        synchronized (this) {
-            own.removeAll(channels.values());
-        }
-        drain(own);
-        generationEnded();
-    }
-
-    /**
-     * Called as a generation that adopted this bean starts.
-     */
-    synchronized void generationStarted() {
-        ended = false;
-    }
-
-    /**
-     * Called as a generation stops: the callbacks wait for the next generation's executor, and a channel the generation
-     * did not ask for is shut down. Only the first call of a generation shuts channels down.
-     */
-    void generationEnded() {
         current.set(null);
-        List<ManagedChannel> unclaimed = new ArrayList<>();
+        List<ManagedChannel> released = new ArrayList<>(generationChannels);
         synchronized (this) {
-            if (ended) {
-                return;
-            }
-            ended = true;
+            released.removeAll(channels.values());
             for (Iterator<Map.Entry<String, ManagedChannel>> iterator = channels.entrySet().iterator(); iterator.hasNext(); ) {
                 Map.Entry<String, ManagedChannel> entry = iterator.next();
                 if (!claimed.contains(entry.getKey())) {
                     iterator.remove();
-                    unclaimed.add(entry.getValue());
+                    released.add(entry.getValue());
                 }
             }
             claimed.clear();
         }
-        drain(unclaimed);
+        long deadline = System.nanoTime() + DRAIN_NANOS;
+        drain(released, deadline);
+        calls.endGeneration(deadline);
     }
 
     /**
@@ -433,7 +421,7 @@ final class DevelopmentGrpcChannels {
         }
         // the callbacks of the shutdown still run on the executor of this bean, which is shut down once the channels
         // terminated
-        drain(released);
+        drain(released, System.nanoTime() + DRAIN_NANOS);
         synchronized (this) {
             terminated = true;
             hold = holdExecutor;
