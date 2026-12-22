@@ -149,9 +149,9 @@ final class DevelopmentGrpcChannels {
         }
         ManagedChannel kept = channel(key);
         if (kept != null) {
-            return new DevelopmentGrpcChannel(kept);
+            return new DevelopmentGrpcChannel(kept, generationExecutor);
         }
-        return build(key, context.createBean(NettyChannelBuilder.class, target));
+        return build(key, context.createBean(NettyChannelBuilder.class, target), generationExecutor);
     }
 
     /**
@@ -304,9 +304,10 @@ final class DevelopmentGrpcChannels {
      *
      * @param key The key
      * @param builder The builder of the generation, given the executor of this bean
+     * @param generationExecutor The executor of the generation
      * @return The channel
      */
-    private ManagedChannel build(String key, NettyChannelBuilder builder) {
+    private ManagedChannel build(String key, NettyChannelBuilder builder, ExecutorService generationExecutor) {
         builder.executor(executor);
         // built on a thread of this bean: gRPC keeps the stack the channel was built from, as its allocation site, for
         // as long as the channel lives, and a stack through the application's classes would keep its generation
@@ -333,7 +334,7 @@ final class DevelopmentGrpcChannels {
         if (unused != null) {
             unused.shutdown();
         }
-        return new DevelopmentGrpcChannel(kept);
+        return new DevelopmentGrpcChannel(kept, generationExecutor);
     }
 
     /**
@@ -411,7 +412,7 @@ final class DevelopmentGrpcChannels {
         }
         long deadline = System.nanoTime() + DRAIN_NANOS;
         drain(released, deadline);
-        ending.forEach(channel -> channel.drain(deadline));
+        DevelopmentGrpcChannel.drain(ending, deadline);
     }
 
     /**

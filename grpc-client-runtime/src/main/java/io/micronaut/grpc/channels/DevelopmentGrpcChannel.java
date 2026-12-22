@@ -31,13 +31,16 @@ import org.slf4j.LoggerFactory;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * What one generation of the application is given of a channel kept across restarts in development mode. Its calls run
  * on the kept channel until the generation stops. It then behaves as a channel that is shut down, while the kept one
- * stays open: the calls still open are cancelled, and no other can be started, whenever the generation tries to, such
+ * stays open: the calls still open are cancelled, and any other is closed as unavailable, whenever the generation tries to, such
  * as from a listener that opens its stream again when it closes. An open call would otherwise keep calling the
  * listener of the stopped generation, and keep that generation reachable, for as long as the kept channel lives.
  *
@@ -49,7 +52,20 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentGrpcChannel.class);
     private static final String STOPPED = "The application restarted";
 
+    /**
+     * How often a wait for the termination of the channel looks whether the generation ended.
+     */
+    private static final long POLL_NANOS = TimeUnit.MILLISECONDS.toNanos(50);
+    /**
+     * How long the listeners of cancelled calls are waited for.
+     */
+    private static final long CLOSE_NANOS = TimeUnit.SECONDS.toNanos(1);
+
     private final ManagedChannel kept;
+    /**
+     * The executor of the generation.
+     */
+    private final ExecutorService executor;
     private final Object lock = new Object();
     /**
      * Held to shut the kept channel down, and to end the generation, which can no longer do so from then on. Not the
@@ -71,35 +87,71 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
 
     /**
      * @param kept The kept channel
+     * @param executor The executor of the generation, which closes the calls it is refused
      */
-    DevelopmentGrpcChannel(ManagedChannel kept) {
+    DevelopmentGrpcChannel(ManagedChannel kept, ExecutorService executor) {
         this.kept = kept;
+        this.executor = executor;
     }
 
     /**
-     * Refuses the calls the generation starts from now on, and forgets the callbacks it registered.
+     * Refuses the calls the generation starts from now on, and tells those that watch the state of the channel that it
+     * is shut down.
      */
     void end() {
+        List<StateCallback> watching;
         synchronized (shutdownLock) {
             synchronized (lock) {
                 ended = true;
-                callbacks.forEach(StateCallback::forget);
+                watching = List.copyOf(callbacks);
                 callbacks.clear();
+            }
+        }
+        // outside the locks, on the executor a channel runs these callbacks on
+        for (StateCallback callback : watching) {
+            try {
+                callback.shutDown(executor);
+            } catch (RejectedExecutionException e) {
+                LOG.debug("The executor of the stopped generation runs no more callbacks", e);
             }
         }
     }
 
     /**
-     * Waits for the open calls, and cancels those still open at the deadline.
+     * Waits for the open calls of the channels of a generation, and cancels those still open at the deadline. The
+     * listeners of the cancelled calls are given some time to handle it, while the executor of the generation still
+     * runs.
      *
+     * @param channels The channels, all of which {@link #end() ended}
      * @param deadline The deadline, as {@link System#nanoTime()} tells the time
      */
-    void drain(long deadline) {
+    static void drain(List<DevelopmentGrpcChannel> channels, long deadline) {
         try {
-            awaitCalls(deadline);
+            if (awaitCalls(channels, deadline)) {
+                return;
+            }
+        } catch (InterruptedException e) {
+            channels.forEach(DevelopmentGrpcChannel::cancelCalls);
+            Thread.currentThread().interrupt();
+            return;
+        }
+        channels.forEach(DevelopmentGrpcChannel::cancelCalls);
+        try {
+            awaitCalls(channels, System.nanoTime() + CLOSE_NANOS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    private static boolean awaitCalls(List<DevelopmentGrpcChannel> channels, long deadline) throws InterruptedException {
+        boolean closed = true;
+        for (DevelopmentGrpcChannel channel : channels) {
+            closed &= channel.awaitCalls(deadline);
+        }
+        return closed;
+    }
+
+    private void cancelCalls() {
         List<Call<?, ?>> remaining;
         synchronized (lock) {
             remaining = List.copyOf(open);
@@ -123,7 +175,8 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
 
     @Override
     public <Q, R> ClientCall<Q, R> newCall(MethodDescriptor<Q, R> method, CallOptions callOptions) {
-        return new Call<>(kept.newCall(method, callOptions));
+        Executor callExecutor = callOptions.getExecutor();
+        return new Call<>(kept.newCall(method, callOptions), callExecutor == null ? executor : callExecutor);
     }
 
     @Override
@@ -169,7 +222,18 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
     @Override
     public boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException {
         // half the range at most: a deadline further away would overflow, and seem to have passed
-        return ended ? awaitCalls(System.nanoTime() + Math.min(unit.toNanos(timeout), Long.MAX_VALUE / 2)) : kept.awaitTermination(timeout, unit);
+        long deadline = System.nanoTime() + Math.max(0, Math.min(unit.toNanos(timeout), Long.MAX_VALUE / 2));
+        while (!ended) {
+            // waits on the kept channel, which stays open as the generation ends, a little at a time
+            long left = deadline - System.nanoTime();
+            if (kept.awaitTermination(Math.max(0, Math.min(left, POLL_NANOS)), TimeUnit.NANOSECONDS)) {
+                return true;
+            }
+            if (left <= 0) {
+                return false;
+            }
+        }
+        return awaitCalls(deadline);
     }
 
     @Override
@@ -179,16 +243,21 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
 
     @Override
     public void notifyWhenStateChanged(ConnectivityState source, Runnable callback) {
-        StateCallback registered = new StateCallback(callback);
+        StateCallback registered = new StateCallback(source, callback);
         boolean added;
         synchronized (lock) {
             added = !ended && callbacks.add(registered);
         }
         if (added) {
-            // forgotten, and so not run, should the generation end meanwhile
-            kept.notifyWhenStateChanged(source, registered);
-        } else if (source != ConnectivityState.SHUTDOWN) {
-            callback.run();
+            // already told, and so not run again, should the generation end meanwhile
+            kept.notifyWhenStateChanged(source, () -> {
+                synchronized (lock) {
+                    callbacks.remove(registered);
+                }
+                registered.run();
+            });
+        } else {
+            registered.shutDown(executor);
         }
     }
 
@@ -207,24 +276,30 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
     }
 
     /**
-     * A callback of the generation, which the kept channel no longer holds once the generation stops.
+     * A callback of the generation, run once: the kept channel holds nothing of the generation from then on.
      */
-    private final class StateCallback implements Runnable {
+    private static final class StateCallback implements Runnable {
+        private final ConnectivityState source;
         private final AtomicReference<@Nullable Runnable> callback;
 
-        StateCallback(Runnable callback) {
+        StateCallback(ConnectivityState source, Runnable callback) {
+            this.source = source;
             this.callback = new AtomicReference<>(callback);
         }
 
-        void forget() {
-            callback.set(null);
+        /**
+         * Runs the callback for the change to {@link ConnectivityState#SHUTDOWN}, the last one, unless it waits for
+         * a change from there.
+         */
+        void shutDown(Executor executor) {
+            Runnable registered = callback.getAndSet(null);
+            if (registered != null && source != ConnectivityState.SHUTDOWN) {
+                executor.execute(registered);
+            }
         }
 
         @Override
         public void run() {
-            synchronized (lock) {
-                callbacks.remove(this);
-            }
             Runnable registered = callback.getAndSet(null);
             if (registered != null) {
                 registered.run();
@@ -238,22 +313,38 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
      * @param <Q> The request type
      * @param <R> The response type
      */
-    private final class Call<Q, R> extends ForwardingClientCall.SimpleForwardingClientCall<Q, R> {
+    private final class Call<Q, R> extends ForwardingClientCall<Q, R> {
+        private final Executor callExecutor;
+        /**
+         * The call on the kept channel, or the one that stands for it once refused.
+         */
+        private volatile ClientCall<Q, R> delegate;
         private boolean started;
         private volatile boolean retired;
 
-        Call(ClientCall<Q, R> delegate) {
-            super(delegate);
+        Call(ClientCall<Q, R> delegate, Executor callExecutor) {
+            this.delegate = delegate;
+            this.callExecutor = callExecutor;
+        }
+
+        @Override
+        protected ClientCall<Q, R> delegate() {
+            return delegate;
         }
 
         @Override
         public void start(Listener<R> responseListener, Metadata headers) {
+            boolean refused;
             synchronized (lock) {
-                if (ended) {
-                    // thrown rather than told to the listener, which could start another call from there, without end
-                    throw Status.UNAVAILABLE.withDescription(STOPPED).asRuntimeException();
+                refused = ended;
+                if (!refused) {
+                    open.add(this);
                 }
-                open.add(this);
+            }
+            if (refused) {
+                delegate = new RefusedCall<>(executor, callExecutor);
+                delegate.start(responseListener, headers);
+                return;
             }
             try {
                 super.start(new CallListener<>(responseListener, this), headers);
@@ -302,6 +393,60 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
     }
 
     /**
+     * A call a stopped generation starts, which closes at once.
+     *
+     * @param <Q> The request type
+     * @param <R> The response type
+     */
+    private static final class RefusedCall<Q, R> extends ClientCall<Q, R> {
+        private final ExecutorService generationExecutor;
+        private final Executor callExecutor;
+
+        RefusedCall(ExecutorService generationExecutor, Executor callExecutor) {
+            this.generationExecutor = generationExecutor;
+            this.callExecutor = callExecutor;
+        }
+
+        /**
+         * Closes the call on its executor, as a channel that is shut down does, while the generation stops. Once its
+         * executor is shut down, this throws, whatever the executor of the call: a listener that starts a call each
+         * time one closes would otherwise do so without end, in a process that outlives its generation.
+         */
+        @Override
+        public void start(Listener<R> responseListener, Metadata headers) {
+            Status status = Status.UNAVAILABLE.withDescription(STOPPED);
+            if (generationExecutor.isShutdown()) {
+                throw status.asRuntimeException();
+            }
+            try {
+                callExecutor.execute(() -> responseListener.onClose(status, new Metadata()));
+            } catch (RejectedExecutionException e) {
+                throw status.withCause(e).asRuntimeException();
+            }
+        }
+
+        @Override
+        public void request(int numMessages) {
+            // closed
+        }
+
+        @Override
+        public void cancel(@Nullable String message, @Nullable Throwable cause) {
+            // closed
+        }
+
+        @Override
+        public void halfClose() {
+            // closed
+        }
+
+        @Override
+        public void sendMessage(Q message) {
+            // closed
+        }
+    }
+
+    /**
      * The listener of a call, told nothing more once the generation of the call stopped but that the call closed.
      *
      * @param <R> The response type
@@ -343,7 +488,7 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
                 if (!call.retired) {
                     throw e;
                 }
-                // such as the refusal of the call it opens in place of the cancelled one
+                // such as a call it opens in place of the cancelled one, with the executor of the generation shut down
                 LOG.debug("The listener of a gRPC call of the stopped generation failed", e);
             } finally {
                 call.closed();

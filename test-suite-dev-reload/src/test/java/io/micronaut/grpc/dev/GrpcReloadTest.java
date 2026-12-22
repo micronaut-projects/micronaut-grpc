@@ -17,6 +17,7 @@ package io.micronaut.grpc.dev;
 
 import io.grpc.CallOptions;
 import io.grpc.ClientCall;
+import io.grpc.ConnectivityState;
 import io.grpc.ManagedChannel;
 import io.grpc.Metadata;
 import io.grpc.Server;
@@ -59,8 +60,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
@@ -184,10 +188,9 @@ class GrpcReloadTest {
         package example;
 
         import io.grpc.CallOptions;
-        import io.grpc.ClientCall;
-        import io.grpc.Metadata;
         import io.grpc.Status;
-        import io.grpc.StatusRuntimeException;
+        import io.grpc.stub.ClientCalls;
+        import io.grpc.stub.StreamObserver;
         import io.micronaut.grpc.dev.Echo;
         import jakarta.inject.Singleton;
 
@@ -197,42 +200,37 @@ class GrpcReloadTest {
         @Singleton
         public class StreamClient {
             private final Map<String, Object> events = new ConcurrentHashMap<>();
-
             private final EchoClient client;
 
             public StreamClient(EchoClient client) {
                 this.client = client;
-                open();
+                open("closed");
             }
 
-            private void open() {
-                ClientCall<String, String> call = client.channel().newCall(Echo.STREAM, CallOptions.DEFAULT);
-                call.start(new Listener(), new Metadata());
-                call.sendMessage("hello");
-                call.halfClose();
-                call.request(Integer.MAX_VALUE);
+            private void open(String closed) {
+                ClientCalls.asyncServerStreamingCall(client.channel().newCall(Echo.STREAM, CallOptions.DEFAULT), "hello", new StreamObserver<String>() {
+                    @Override
+                    public void onNext(String message) {
+                        events.put(message, true);
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        events.put(closed, Status.fromThrowable(error).getCode().name());
+                        if (closed.equals("closed")) {
+                            open("reopened");
+                        }
+                    }
+
+                    @Override
+                    public void onCompleted() {
+                        events.put(closed, "completed");
+                    }
+                });
             }
 
             public Map<String, Object> events() {
                 return events;
-            }
-
-            private final class Listener extends ClientCall.Listener<String> {
-                @Override
-                public void onMessage(String message) {
-                    events.put(message, true);
-                }
-
-                @Override
-                public void onClose(Status status, Metadata trailers) {
-                    events.put("closed", status.getCode().name());
-                    try {
-                        open();
-                        events.put("reopened", "open");
-                    } catch (StatusRuntimeException e) {
-                        events.put("reopened", e.getStatus().getCode().name());
-                    }
-                }
             }
         }
         """;
@@ -723,6 +721,20 @@ class GrpcReloadTest {
             awaitTrue("the stream is open", () -> events.containsKey("other hello"));
             assertFalse(events.containsKey("closed"));
             ManagedChannel firstGeneration = injectedChannel(harness.context());
+            // wait for the channel of the generation to change and to terminate, before the restart
+            assertEquals(ConnectivityState.READY, firstGeneration.getState(false));
+            AtomicInteger changes = new AtomicInteger();
+            firstGeneration.notifyWhenStateChanged(ConnectivityState.READY, changes::incrementAndGet);
+            CountDownLatch waiting = new CountDownLatch(1);
+            CompletableFuture<Boolean> terminated = CompletableFuture.supplyAsync(() -> {
+                waiting.countDown();
+                try {
+                    return firstGeneration.awaitTermination(10, TimeUnit.MINUTES);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+            });
+            assertTrue(waiting.await(30, TimeUnit.SECONDS));
 
             harness.source("example.EchoClient", CLIENT.formatted("second"));
             // the next generation leaves no stream open
@@ -736,15 +748,24 @@ class GrpcReloadTest {
             assertEquals(2, harness.generation());
             awaitTrue("the stream of the stopped generation is closed", () -> events.containsKey("closed"));
             assertEquals("CANCELLED", events.get("closed"));
-            // the listener opens its stream again at once, which would keep the stopped generation reachable
+            // told that the channel is shut down, though the kept one is not
+            assertTrue(terminated.get(30, TimeUnit.SECONDS));
+            awaitTrue("the change of the state is notified", () -> changes.get() > 0);
+            assertEquals(ConnectivityState.SHUTDOWN, firstGeneration.getState(true));
+            // the listener opens its stream again at once, which would keep the stopped generation reachable: it is
+            // told that this one closed as well
             awaitTrue("the listener opened its stream again", () -> events.containsKey("reopened"));
             assertEquals("UNAVAILABLE", events.get("reopened"));
             // nor can what is left of the stopped generation call later, or shut the kept channel down
             StatusRuntimeException late = assertThrows(StatusRuntimeException.class, () ->
                 ClientCalls.blockingUnaryCall(firstGeneration, Echo.UNARY, CallOptions.DEFAULT, "late"));
             assertEquals(Status.Code.UNAVAILABLE, late.getStatus().getCode());
+            // thrown, even for an executor that outlives the generation, on which a listener could call again forever
+            ClientCall<String, String> lateCall = firstGeneration.newCall(Echo.UNARY, CallOptions.DEFAULT.withExecutor(ForkJoinPool.commonPool()));
+            assertThrows(StatusRuntimeException.class, () -> lateCall.start(new StreamRecorder(), new Metadata()));
             assertTrue(firstGeneration.shutdownNow().isShutdown());
             assertTrue(firstGeneration.awaitTermination(30, TimeUnit.SECONDS));
+            assertEquals(1, changes.get());
             assertSame(kept[0], applicationChannel(harness.context()));
             assertFalse(kept[0].isShutdown());
             assertEquals("second:other app", callThroughApplication(harness.context(), "app"));
