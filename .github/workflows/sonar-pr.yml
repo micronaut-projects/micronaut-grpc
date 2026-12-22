@@ -79,6 +79,7 @@ jobs:
               echo "::error::'${PR_NUMBER}' is not a pull request number."
               exit 1
               ;;
+            *) ;;
           esac
 
           # The full 40 characters, not a prefix. A short prefix is cheap to
@@ -90,6 +91,7 @@ jobs:
                 echo "::error::'${requested_sha}' is not a commit SHA."
                 exit 1
                 ;;
+              *) ;;
             esac
             if [ "${#requested_sha}" -ne 40 ]; then
               echo "::error::'${requested_sha}' is abbreviated. Pass the full 40 character SHA, which 'gh pr view ${PR_NUMBER} --json headRefOid' will print."
