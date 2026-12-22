@@ -59,6 +59,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#constructor-detail" tabindex="0">Constructor Details</a>
 <ol class="toc-list">
 <li><a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry)" tabindex="0">GrpcServiceRegistrar(GrpcServiceRegistry)</a></li>
+<li><a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry,io.micronaut.context.ApplicationContext)" tabindex="0">GrpcServiceRegistrar(GrpcServiceRegistry, ApplicationContext)</a></li>
 </ol>
 </li>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
@@ -123,7 +124,14 @@ Logging:
 <div class="table-header col-first">Constructor</div>
 <div class="table-header col-last">Description</div>
 <div class="col-constructor-name even-row-color"><code><a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry)" class="member-name-link">GrpcServiceRegistrar</a><wbr>(<a href="GrpcServiceRegistry.html" title="class in io.micronaut.protobuf.json.registry">GrpcServiceRegistry</a>&nbsp;registry)</code></div>
-<div class="col-last even-row-color">&nbsp;</div>
+<div class="col-last even-row-color">
+<div class="block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry,io.micronaut.context.ApplicationContext)"><code>GrpcServiceRegistrar(GrpcServiceRegistry, ApplicationContext)</code></a> instead.</div>
+</div>
+</div>
+<div class="col-constructor-name odd-row-color"><code><a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry,io.micronaut.context.ApplicationContext)" class="member-name-link">GrpcServiceRegistrar</a><wbr>(<a href="GrpcServiceRegistry.html" title="class in io.micronaut.protobuf.json.registry">GrpcServiceRegistry</a>&nbsp;registry,
+ io.micronaut.context.ApplicationContext&nbsp;applicationContext)</code></div>
+<div class="col-last odd-row-color">&nbsp;</div>
 </div>
 </section>
 </li>
@@ -165,7 +173,33 @@ Logging:
 <section class="detail" id="&lt;init&gt;(io.micronaut.protobuf.json.registry.GrpcServiceRegistry)">
 <h3>GrpcServiceRegistrar</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="modifiers">public</span>&nbsp;<span class="element-name">GrpcServiceRegistrar</span><wbr><span class="parameters">(<a href="GrpcServiceRegistry.html" title="class in io.micronaut.protobuf.json.registry">GrpcServiceRegistry</a>&nbsp;registry)</span></div>
+<div class="member-signature"><span class="annotations"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html" title="class or interface in java.lang" class="external-link">@Deprecated</a>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html#since()" title="class or interface in java.lang" class="external-link">since</a>="5.3.0")
+</span><span class="modifiers">public</span>&nbsp;<span class="element-name">GrpcServiceRegistrar</span><wbr><span class="parameters">(<a href="GrpcServiceRegistry.html" title="class in io.micronaut.protobuf.json.registry">GrpcServiceRegistry</a>&nbsp;registry)</span></div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="#%3Cinit%3E(io.micronaut.protobuf.json.registry.GrpcServiceRegistry,io.micronaut.context.ApplicationContext)"><code>GrpcServiceRegistrar(GrpcServiceRegistry, ApplicationContext)</code></a> instead.</div>
+</div>
+<div class="block">Creates a registrar that registers methods without their gRPC descriptors, so they are only available via JSON.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>registry</code> - The registry</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="&lt;init&gt;(io.micronaut.protobuf.json.registry.GrpcServiceRegistry,io.micronaut.context.ApplicationContext)">
+<h3>GrpcServiceRegistrar</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Inject
+</span><span class="modifiers">public</span>&nbsp;<span class="element-name">GrpcServiceRegistrar</span><wbr><span class="parameters">(<a href="GrpcServiceRegistry.html" title="class in io.micronaut.protobuf.json.registry">GrpcServiceRegistry</a>&nbsp;registry,
+ io.micronaut.context.ApplicationContext&nbsp;applicationContext)</span></div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>registry</code> - The registry</dd>
+<dd><code>applicationContext</code> - The application context, used to read the gRPC descriptors of the services</dd>
+<dt>Since:</dt>
+<dd>5.3.0</dd>
+</dl>
 </div>
 </section>
 </li>
