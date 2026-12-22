@@ -104,9 +104,9 @@ public class GrpcWebInvoker {
 
     @SuppressWarnings("unchecked")
     private MethodDescriptor<Message, Message> resolve(String serviceName, String methodName) {
-        return (MethodDescriptor<Message, Message>) registry.getRegisteredProtobufMethod(serviceName, methodName)
-            .map(method -> Objects.requireNonNull(method.methodDescriptor()))
+        var method = registry.getRegisteredProtobufMethod(serviceName, methodName)
             .orElseThrow(() -> new MethodNotFoundException(methodName));
+        return (MethodDescriptor<Message, Message>) Objects.requireNonNull(method.methodDescriptor());
     }
 
     /**
