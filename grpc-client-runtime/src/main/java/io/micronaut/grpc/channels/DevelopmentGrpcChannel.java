@@ -35,6 +35,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -243,21 +244,22 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
 
     @Override
     public void notifyWhenStateChanged(ConnectivityState source, Runnable callback) {
-        StateCallback registered = new StateCallback(source, callback);
+        StateCallback registered = new StateCallback(this, source, callback);
         boolean added;
         synchronized (lock) {
             added = !ended && callbacks.add(registered);
         }
         if (added) {
             // already told, and so not run again, should the generation end meanwhile
-            kept.notifyWhenStateChanged(source, () -> {
-                synchronized (lock) {
-                    callbacks.remove(registered);
-                }
-                registered.run();
-            });
+            kept.notifyWhenStateChanged(source, registered);
         } else {
             registered.shutDown(executor);
+        }
+    }
+
+    private void told(StateCallback callback) {
+        synchronized (lock) {
+            callbacks.remove(callback);
         }
     }
 
@@ -276,15 +278,16 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
     }
 
     /**
-     * A callback of the generation, run once: the kept channel holds nothing of the generation from then on.
+     * A callback of the generation, run once. The kept channel holds it until its state changes, which may be long
+     * after the generation stopped: once run, it refers to nothing of the generation, nor to its channel.
      */
     private static final class StateCallback implements Runnable {
         private final ConnectivityState source;
-        private final AtomicReference<@Nullable Runnable> callback;
+        private final AtomicReference<@Nullable Registration> registration;
 
-        StateCallback(ConnectivityState source, Runnable callback) {
+        StateCallback(DevelopmentGrpcChannel channel, ConnectivityState source, Runnable callback) {
             this.source = source;
-            this.callback = new AtomicReference<>(callback);
+            this.registration = new AtomicReference<>(new Registration(channel, callback));
         }
 
         /**
@@ -292,18 +295,22 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
          * a change from there.
          */
         void shutDown(Executor executor) {
-            Runnable registered = callback.getAndSet(null);
+            Registration registered = registration.getAndSet(null);
             if (registered != null && source != ConnectivityState.SHUTDOWN) {
-                executor.execute(registered);
+                executor.execute(registered.callback());
             }
         }
 
         @Override
         public void run() {
-            Runnable registered = callback.getAndSet(null);
+            Registration registered = registration.getAndSet(null);
             if (registered != null) {
-                registered.run();
+                registered.channel().told(this);
+                registered.callback().run();
             }
+        }
+
+        private record Registration(DevelopmentGrpcChannel channel, Runnable callback) {
         }
     }
 
@@ -408,18 +415,30 @@ final class DevelopmentGrpcChannel extends ManagedChannel {
         }
 
         /**
-         * Closes the call on its executor, as a channel that is shut down does, while the generation stops. Once its
-         * executor is shut down, this throws, whatever the executor of the call: a listener that starts a call each
-         * time one closes would otherwise do so without end, in a process that outlives its generation.
+         * Closes the call on its executor, as a channel that is shut down does, while the generation stops. It is
+         * handed over by the executor of the generation, so that a listener that starts a call each time one closes
+         * is never called from within itself, whatever the executor of the call. Once the executor of the generation
+         * is shut down, this throws: such a listener would otherwise go on without end, in a process that outlives
+         * its generation.
          */
         @Override
         public void start(Listener<R> responseListener, Metadata headers) {
             Status status = Status.UNAVAILABLE.withDescription(STOPPED);
-            if (generationExecutor.isShutdown()) {
-                throw status.asRuntimeException();
-            }
+            AtomicBoolean told = new AtomicBoolean();
+            Runnable close = () -> {
+                if (told.compareAndSet(false, true)) {
+                    responseListener.onClose(status, new Metadata());
+                }
+            };
             try {
-                callExecutor.execute(() -> responseListener.onClose(status, new Metadata()));
+                generationExecutor.execute(() -> {
+                    try {
+                        callExecutor.execute(close);
+                    } catch (RejectedExecutionException e) {
+                        // told here, unless it is the listener that threw
+                        close.run();
+                    }
+                });
             } catch (RejectedExecutionException e) {
                 throw status.withCause(e).asRuntimeException();
             }

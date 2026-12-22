@@ -48,6 +48,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -194,6 +195,7 @@ class GrpcReloadTest {
         import io.micronaut.grpc.dev.Echo;
         import jakarta.inject.Singleton;
 
+        import java.util.Arrays;
         import java.util.Map;
         import java.util.concurrent.ConcurrentHashMap;
 
@@ -204,11 +206,11 @@ class GrpcReloadTest {
 
             public StreamClient(EchoClient client) {
                 this.client = client;
-                open("closed");
+                open("closed", CallOptions.DEFAULT);
             }
 
-            private void open(String closed) {
-                ClientCalls.asyncServerStreamingCall(client.channel().newCall(Echo.STREAM, CallOptions.DEFAULT), "hello", new StreamObserver<String>() {
+            private void open(String closed, CallOptions options) {
+                ClientCalls.asyncServerStreamingCall(client.channel().newCall(Echo.STREAM, options), "hello", new StreamObserver<String>() {
                     @Override
                     public void onNext(String message) {
                         events.put(message, true);
@@ -216,9 +218,15 @@ class GrpcReloadTest {
 
                     @Override
                     public void onError(Throwable error) {
+                        long nested = Arrays.stream(new Throwable().getStackTrace()).filter(frame -> frame.getMethodName().equals("onError")).count();
+                        if (nested > 1) {
+                            events.put("nested", nested);
+                        }
                         events.put(closed, Status.fromThrowable(error).getCode().name());
                         if (closed.equals("closed")) {
-                            open("reopened");
+                            open("reopened", CallOptions.DEFAULT);
+                            // on an executor that runs the listener where it is told
+                            open("reopened directly", CallOptions.DEFAULT.withExecutor(Runnable::run));
                         }
                     }
 
@@ -756,6 +764,9 @@ class GrpcReloadTest {
             // told that this one closed as well
             awaitTrue("the listener opened its stream again", () -> events.containsKey("reopened"));
             assertEquals("UNAVAILABLE", events.get("reopened"));
+            awaitTrue("the listener opened its stream again on a direct executor", () -> events.containsKey("reopened directly"));
+            assertEquals("UNAVAILABLE", events.get("reopened directly"));
+            assertFalse(events.containsKey("nested"), "the listener is not called from within itself");
             // nor can what is left of the stopped generation call later, or shut the kept channel down
             StatusRuntimeException late = assertThrows(StatusRuntimeException.class, () ->
                 ClientCalls.blockingUnaryCall(firstGeneration, Echo.UNARY, CallOptions.DEFAULT, "late"));
@@ -775,6 +786,46 @@ class GrpcReloadTest {
         } finally {
             other.shutdownNow();
         }
+    }
+
+    @Test
+    void theChannelOfAStoppedGenerationIsCollectedWhileTheRetainedOneItWatchedStaysReady() throws Exception {
+        Server other = otherServer(NettyServerBuilder.forPort(0));
+        try (ReloadHarness harness = ReloadHarness.inDirectory(project)) {
+            properties(harness, port, Map.of("grpc.channels.echo.target", "dns:///localhost:" + other.getPort()));
+            harness.source("example.EchoClient", CLIENT.formatted("first"));
+            harness.start();
+            assertEquals("first:other app", callThroughApplication(harness.context(), "app"));
+            ManagedChannel kept = applicationChannel(harness.context());
+            AtomicInteger changes = new AtomicInteger();
+            WeakReference<ManagedChannel> firstGeneration = watched(harness.context(), changes);
+
+            harness.source("example.EchoClient", CLIENT.formatted("second"));
+            harness.reload();
+            assertEquals(2, harness.generation());
+            awaitTrue("the change of the state is notified", () -> changes.get() == 1);
+            // the kept channel still holds what it was given to run once its state changes
+            assertSame(kept, applicationChannel(harness.context()));
+            assertEquals(ConnectivityState.READY, kept.getState(false));
+            awaitTrue("the channel of the stopped generation is collected", () -> {
+                System.gc();
+                return firstGeneration.get() == null;
+            });
+            assertEquals(ConnectivityState.READY, kept.getState(false));
+            assertEquals(1, changes.get());
+        } finally {
+            other.shutdownNow();
+        }
+    }
+
+    /**
+     * Watches the channel of the running generation, without a reference to it left on the stack of the test.
+     */
+    private static WeakReference<ManagedChannel> watched(ApplicationContext context, AtomicInteger changes) {
+        ManagedChannel injected = injectedChannel(context);
+        assertEquals(GENERATION_CHANNEL, injected.getClass().getName());
+        injected.notifyWhenStateChanged(ConnectivityState.READY, changes::incrementAndGet);
+        return new WeakReference<>(injected);
     }
 
     @SuppressWarnings("unchecked")
