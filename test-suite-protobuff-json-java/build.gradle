@@ -18,11 +18,6 @@ ext {
 }
 // end::variables[]
 
-repositories {
-    mavenLocal()
-    mavenCentral()
-}
-
 dependencies {
     annotationProcessor mnValidation.micronaut.validation.processor
     annotationProcessor mnValidation.micronaut.validation
