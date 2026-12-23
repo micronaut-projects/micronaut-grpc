@@ -20,17 +20,13 @@ import com.google.protobuf.DynamicMessage;
 import com.google.protobuf.InvalidProtocolBufferException;
 import io.grpc.CallOptions;
 import io.grpc.Channel;
-import io.grpc.ClientInterceptors;
-import io.grpc.Metadata;
 import io.grpc.Status;
 import io.grpc.stub.ClientCalls;
-import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.order.Ordered;
 import io.micronaut.core.util.StringUtils;
-import io.micronaut.http.HttpHeaders;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
@@ -39,6 +35,7 @@ import io.micronaut.http.ServerHttpRequest;
 import io.micronaut.http.annotation.RequestFilter;
 import io.micronaut.http.annotation.ServerFilter;
 import io.micronaut.http.body.CloseableAvailableByteBody;
+import io.micronaut.protobuf.json.grpc.InProcessGrpcServer;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.charset.StandardCharsets;
@@ -46,7 +43,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.TimeUnit;
@@ -66,19 +62,14 @@ import java.util.concurrent.TimeUnit;
 @Requires(property = GrpcTranscodingConfiguration.ENABLED, value = StringUtils.TRUE)
 public final class GrpcTranscodingFilter implements Ordered {
 
-    /**
-     * HTTP headers that are not forwarded as gRPC metadata.
-     */
-    private static final Set<String> EXCLUDED_HEADERS = Set.of(
-        "host", "connection", "content-length", "content-type", "transfer-encoding", "te", "upgrade", "keep-alive",
-        "accept-encoding", "expect", "http2-settings", "proxy-connection", "user-agent");
-
     private final GrpcTranscodingRegistry registry;
+    private final InProcessGrpcServer server;
     private final GrpcTranscodingConfiguration configuration;
     private final HttpRuleMessageMapper mapper = new HttpRuleMessageMapper();
 
-    GrpcTranscodingFilter(GrpcTranscodingRegistry registry, GrpcTranscodingConfiguration configuration) {
+    GrpcTranscodingFilter(GrpcTranscodingRegistry registry, InProcessGrpcServer server, GrpcTranscodingConfiguration configuration) {
         this.registry = registry;
+        this.server = server;
         this.configuration = configuration;
     }
 
@@ -127,7 +118,7 @@ public final class GrpcTranscodingFilter implements Ordered {
         } catch (InvalidProtocolBufferException e) {
             return CompletableFuture.completedFuture(error(Status.INVALID_ARGUMENT.withDescription(e.getMessage())));
         }
-        Channel channel = ClientInterceptors.intercept(registry.channel(), MetadataUtils.newAttachHeadersInterceptor(metadata(request.getHeaders())));
+        Channel channel = server.channel(request.getHeaders());
         CallOptions options = CallOptions.DEFAULT.withDeadlineAfter(configuration.getTimeout().toMillis(), TimeUnit.MILLISECONDS);
         CompletableFuture<@Nullable HttpResponse<?>> result = new CompletableFuture<>();
         ClientCalls.asyncUnaryCall(channel.newCall(method.grpcMethod(), options), message, new StreamObserver<>() {
@@ -166,26 +157,6 @@ public final class GrpcTranscodingFilter implements Ordered {
             parameters.put(name, request.getParameters().getAll(name));
         }
         return parameters;
-    }
-
-    private static Metadata metadata(HttpHeaders headers) {
-        Metadata metadata = new Metadata();
-        for (String name : headers.names()) {
-            String key = name.toLowerCase(Locale.ROOT);
-            if (EXCLUDED_HEADERS.contains(key) || key.startsWith(":") || key.startsWith("grpc-") || key.endsWith(Metadata.BINARY_HEADER_SUFFIX)) {
-                continue;
-            }
-            Metadata.Key<String> metadataKey;
-            try {
-                metadataKey = Metadata.Key.of(key, Metadata.ASCII_STRING_MARSHALLER);
-            } catch (IllegalArgumentException e) {
-                continue;
-            }
-            for (String value : headers.getAll(name)) {
-                metadata.put(metadataKey, value);
-            }
-        }
-        return metadata;
     }
 
     private static HttpResponse<?> error(Throwable failure) {

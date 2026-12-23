@@ -43,7 +43,11 @@ class GreeterService extends GreeterGrpc.GreeterImplBase {
             return
         }
         if (request.name == "grpc-web-denied") {
-            throw Status.PERMISSION_DENIED.withDescription("Denied").asRuntimeException()
+            responseObserver.onError(Status.PERMISSION_DENIED.withDescription("Denied").asRuntimeException())
+            return
+        }
+        if (request.name == "grpc-web-thrown") {
+            throw new IllegalStateException("secret detail")
         }
         HelloResponse reply = HelloResponse.newBuilder()
                 .setGreeting("TEST Hello, ${request.name}")

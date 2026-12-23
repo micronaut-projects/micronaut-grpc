@@ -146,6 +146,7 @@ class GrpcWebControllerIntegrationSpec extends Specification {
         name                 | code | message
         "grpc-web-not-found" | 5    | "No greeting for you"
         "grpc-web-denied"    | 7    | "Denied"
+        "grpc-web-thrown"    | 2    | "Application error processing RPC"
     }
 
     def "runs gRPC-Web calls off the event loop"() {

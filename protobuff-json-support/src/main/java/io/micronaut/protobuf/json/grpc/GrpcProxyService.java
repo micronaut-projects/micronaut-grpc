@@ -16,11 +16,8 @@
 package io.micronaut.protobuf.json.grpc;
 
 import com.google.protobuf.Message;
-import io.grpc.MethodDescriptor;
 import io.grpc.stub.StreamObserver;
 import io.micronaut.context.ApplicationContext;
-import io.micronaut.http.HttpStatus;
-import io.micronaut.http.exceptions.HttpStatusException;
 import io.micronaut.inject.ExecutableMethod;
 import io.micronaut.protobuf.json.ProtobufJsonTranscoder;
 import io.micronaut.protobuf.json.GrpcJsonConfiguration;
@@ -34,11 +31,9 @@ import jakarta.inject.Inject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.nio.charset.StandardCharsets;
@@ -151,19 +146,6 @@ public class GrpcProxyService {
         return toJson(invoke(serviceName, grpcMethod, requestMessage));
     }
 
-    /**
-     * Invokes a gRPC method, identified by its protobuf names, using a protobuf request.
-     *
-     * @param serviceName The fully qualified protobuf service name, for example {@code helloworld.Greeter}.
-     * @param methodName The protobuf method name, for example {@code SayHello}.
-     * @param requestMessage The protobuf request.
-     * @return The protobuf responses emitted by the method.
-     * @since 5.3.0
-     */
-    public List<Message> invokeProtobufMethod(String serviceName, String methodName, Message requestMessage) {
-        return invoke(serviceName, resolveProtobufMethod(serviceName, methodName).executableMethod(), requestMessage);
-    }
-
     private List<Message> invoke(String serviceName, ExecutableMethod<?, ?> grpcMethod, Message requestMessage) {
         Object beanInstance = resolveBeanInstance(serviceName, grpcMethod);
         final List<Message> responseMessages;
@@ -174,27 +156,6 @@ public class GrpcProxyService {
             throw new GrpcInvocationException("gRPC method invocation was interrupted: " + e.getMessage(), e);
         }
         return responseMessages;
-    }
-
-    /**
-     * Parses a protobuf request payload for a gRPC method, identified by its protobuf names.
-     *
-     * @param serviceName The fully qualified protobuf service name, for example {@code helloworld.Greeter}.
-     * @param methodName The protobuf method name, for example {@code SayHello}.
-     * @param requestBytes The protobuf request bytes.
-     * @return The decoded request message.
-     * @since 5.3.0
-     */
-    public Message parseRequestMessage(String serviceName, String methodName, byte[] requestBytes) {
-        MethodDescriptor<?, ?> methodDescriptor = Objects.requireNonNull(resolveProtobufMethod(serviceName, methodName).methodDescriptor());
-        try {
-            return (Message) methodDescriptor.getRequestMarshaller()
-                .parse(new ByteArrayInputStream(requestBytes));
-        } catch (RuntimeException e) {
-            var hse = new HttpStatusException(HttpStatus.BAD_REQUEST, "Failed to parse protobuf request: " + e.getMessage());
-            hse.initCause(e);
-            throw hse;
-        }
     }
 
     private String toJson(List<Message> responseMessages) {
@@ -209,11 +170,6 @@ public class GrpcProxyService {
 
     private ExecutableMethod<?, ?> resolveGrpcMethod(String serviceName, String methodName) {
         return registry.getExecutableMethod(serviceName, methodName)
-            .orElseThrow(() -> methodNotFound(serviceName, methodName));
-    }
-
-    private GrpcServiceRegistry.RegisteredMethod resolveProtobufMethod(String serviceName, String methodName) {
-        return registry.getRegisteredProtobufMethod(serviceName, methodName)
             .orElseThrow(() -> methodNotFound(serviceName, methodName));
     }
 
