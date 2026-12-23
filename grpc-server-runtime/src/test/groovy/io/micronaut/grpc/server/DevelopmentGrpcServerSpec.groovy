@@ -13,6 +13,8 @@ import spock.lang.Specification
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class DevelopmentGrpcServerSpec extends Specification {
 
@@ -48,12 +50,22 @@ class DevelopmentGrpcServerSpec extends Specification {
         closed(server.registry.lookupMethod(METHOD, null)).code == Status.Code.UNAVAILABLE
     }
 
-    void "a call is served once admitted"() {
+    void "a held call is served once admitted"() {
         given:
+        admission.hold = Duration.ofMinutes(1)
+
+        when: 'a call arrives while admission is closed'
+        CompletableFuture<ServerMethodDefinition<?, ?>> method = CompletableFuture.supplyAsync { server.registry.lookupMethod(METHOD, null) }
+
+        then: 'it waits'
+        admission.waiting.await(10, TimeUnit.SECONDS)
+        !method.done
+
+        when:
         admission.granted.complete(null)
 
-        expect:
-        server.registry.lookupMethod(METHOD, null).methodDescriptor == GreeterGrpc.sayHelloMethod
+        then:
+        method.get(10, TimeUnit.SECONDS).methodDescriptor == GreeterGrpc.sayHelloMethod
     }
 
     /**
@@ -68,6 +80,7 @@ class DevelopmentGrpcServerSpec extends Specification {
 
     static class Admission implements RequestAdmission {
         final CompletableFuture<Void> granted = new CompletableFuture<>()
+        final CountDownLatch waiting = new CountDownLatch(1)
         Duration hold = Duration.ZERO
 
         @Override
@@ -77,6 +90,7 @@ class DevelopmentGrpcServerSpec extends Specification {
 
         @Override
         CompletionStage<Void> whenAdmitted() {
+            waiting.countDown()
             granted
         }
 
