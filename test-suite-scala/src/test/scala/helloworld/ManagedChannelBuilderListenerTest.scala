@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test
 import scala.compiletime.uninitialized
 
 @Property(name = "spec.name", value = "ManagedChannelBuilderListenerTest")
-@Property(name = "grpc.server.port", value = "50151")
-@Property(name = "grpc.channels.greeter.address", value = "localhost:50151")
+@Property(name = "grpc.server.port", value = "50191")
+@Property(name = "grpc.channels.greeter.address", value = "localhost:50191")
 @Property(name = "grpc.channels.greeter.plaintext", value = "true")
 @MicronautTest
 class ManagedChannelBuilderListenerTest:

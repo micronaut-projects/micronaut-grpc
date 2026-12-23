@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit
 import scala.compiletime.uninitialized
 
 @Property(name = "spec.name", value = "NamedChannelClientsTest")
-@Property(name = "grpc.server.port", value = "50152")
-@Property(name = "grpc.channels.greeter.address", value = "localhost:50152")
+@Property(name = "grpc.server.port", value = "50192")
+@Property(name = "grpc.channels.greeter.address", value = "localhost:50192")
 @Property(name = "grpc.channels.greeter.plaintext", value = "true")
 @MicronautTest
 class NamedChannelClientsTest:
