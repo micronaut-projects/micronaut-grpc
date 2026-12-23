@@ -50,6 +50,20 @@ final class GrpcChannelSslSupport {
     }
 
     /**
+     * Whether TLS material is configured for a channel, which its builder reads once, as it is created.
+     *
+     * @param channelName The name of the channel configuration
+     * @param environment The environment
+     * @return Whether {@link #apply} loads certificates or a key for the channel
+     */
+    static boolean isConfigured(String channelName, Environment environment) {
+        String prefix = sslPrefix(channelName, environment);
+        return environment.containsProperty(prefix + TRUST_CERTIFICATES)
+            || environment.containsProperty(prefix + CERT_CHAIN)
+            || environment.containsProperty(prefix + PRIVATE_KEY);
+    }
+
+    /**
      * Applies the TLS settings of a channel to its builder, if any are configured.
      *
      * @param builder The channel builder

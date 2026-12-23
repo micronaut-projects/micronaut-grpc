@@ -61,6 +61,7 @@ micronaut-gradle-plugin = { module = 'io.micronaut.gradle:micronaut-gradle-plugi
 micronaut-serde-jackson = { module = 'io.micronaut.serde:micronaut-serde-jackson', version.ref = 'micronaut-serde' }
 
 # Other
+junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 gson = { module = 'com.google.code.gson:gson', version.ref = 'gson' }
 guava = { module = 'com.google.guava:guava', version.ref = 'guava' }
 reactive-grpc-stub = { module = 'com.salesforce.servicelibs:reactor-grpc-stub', version.ref = 'reactive-grpc' }
