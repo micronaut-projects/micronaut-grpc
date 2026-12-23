@@ -35,6 +35,7 @@ import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.reload.RequestAdmission;
 import io.micronaut.core.annotation.Internal;
 import jakarta.annotation.PreDestroy;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -147,8 +148,16 @@ final class DevelopmentGrpcServer {
     /**
      * Created once, as the first generation starts, and kept from then on.
      */
+    @Inject
     DevelopmentGrpcServer() {
-        admission = RequestAdmission.current();
+        this(RequestAdmission.current());
+    }
+
+    /**
+     * @param admission The admission of the development launcher, if one runs the process
+     */
+    DevelopmentGrpcServer(@Nullable RequestAdmission admission) {
+        this.admission = admission;
         initializeChannelReferences();
     }
 
@@ -361,7 +370,8 @@ final class DevelopmentGrpcServer {
      * a generation about to be replaced, for at most the launcher's hold timeout. A restart grants admission as it
      * drains the running generation: the call then waits for the next one in {@link #awaitGeneration()}.
      *
-     * @return False when the hold timed out
+     * @return False when the hold timed out, or the wait was interrupted: the running generation, about to be replaced,
+     * must not answer the call then
      */
     private boolean awaitAdmission() {
         RequestAdmission launcher = admission;
@@ -372,7 +382,7 @@ final class DevelopmentGrpcServer {
             return launcher.awaitAdmission(launcher.holdTimeout());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return true;
+            return false;
         }
     }
 
