@@ -25,6 +25,8 @@ micronaut-reactor = "4.3.0"
 micronaut-tracing = "8.4.0"
 micronaut-validation = "5.2.1"
 micronaut-kotlin = "5.1.0"
+micronaut-scala = "1.0.0-M3"
+scala = "3.9.0"
 [libraries]
 # Managed
 managed-grpc-core = { module = 'io.grpc:grpc-core', version.ref = 'managed-grpc' }
@@ -61,6 +63,10 @@ micronaut-gradle-plugin = { module = 'io.micronaut.gradle:micronaut-gradle-plugi
 micronaut-serde-jackson = { module = 'io.micronaut.serde:micronaut-serde-jackson', version.ref = 'micronaut-serde' }
 
 # Other
+micronaut-inject-scala = { module = "io.micronaut.scala:micronaut-inject-scala_3.9.0", version.ref = "micronaut-scala" }
+micronaut-runtime-scala = { module = "io.micronaut.scala:micronaut-runtime-scala", version.ref = "micronaut-scala" }
+scala3-library = { module = "org.scala-lang:scala3-library_3", version.ref = "scala" }
+
 gson = { module = 'com.google.code.gson:gson', version.ref = 'gson' }
 guava = { module = 'com.google.guava:guava', version.ref = 'guava' }
 reactive-grpc-stub = { module = 'com.salesforce.servicelibs:reactor-grpc-stub', version.ref = 'reactive-grpc' }

@@ -1,0 +1,106 @@
+plugins {
+    id "scala"
+    alias(libs.plugins.protobuf)
+    id "io.micronaut.build.internal.grpc-minimal-test"
+}
+
+ext {
+    grpcVersion = libs.versions.managed.grpc.asProvider().get()
+    protobufVersion = libs.versions.managed.protobuf.asProvider().get()
+    reactiveGrpcVersion = libs.versions.reactive.grpc.get()
+    scalaVersion = libs.versions.scala.get()
+}
+
+application {
+    mainClass = "helloworld.Application"
+}
+
+micronaut {
+    version.set(libs.versions.micronaut.platform.get())
+    coreVersion.set(libs.versions.micronaut.asProvider().get())
+    testRuntime "junit5"
+    enableNativeImage false
+}
+
+dependencies {
+    // The compiler plugin does the work of the annotation processor. It is published once per full Scala version.
+    scalaCompilerPlugins libs.micronaut.inject.scala
+    compileOnly mnValidation.micronaut.validation.processor
+
+    compileOnly libs.managed.grpc.stub
+    compileOnly libs.javax.annotation.api
+
+    implementation libs.scala3.library
+    implementation mnValidation.micronaut.validation
+    implementation mn.micronaut.runtime
+    implementation projects.micronautGrpcServerRuntime
+    implementation projects.micronautGrpcClientRuntime
+    implementation libs.micronaut.discovery.client
+    implementation libs.managed.grpc.services
+    implementation projects.micronautProtobuffJsonSupport
+    implementation platform(libs.micronaut.reactor)
+    implementation libs.reactive.grpc.stub
+    implementation "io.projectreactor:reactor-core"
+    implementation mn.snakeyaml
+
+    runtimeOnly libs.micronaut.runtime.scala
+    runtimeOnly mnLogging.logback.classic
+    runtimeOnly mn.micronaut.jackson.databind
+
+    testCompileOnly libs.javax.annotation.api
+    testCompileOnly libs.managed.protobuf.java
+    testRuntimeOnly mnLogging.logback.classic
+}
+
+// protoc generates Java classes, which are compiled before the Scala sources that use them
+protobuf {
+    protoc { artifact = "com.google.protobuf:protoc:$protobufVersion" }
+    plugins {
+        grpc { artifact = "io.grpc:protoc-gen-grpc-java:$grpcVersion" }
+        reactor { artifact = "com.salesforce.servicelibs:reactor-grpc:$reactiveGrpcVersion" }
+    }
+    generateProtoTasks {
+        all()*.plugins {
+            grpc {}
+            reactor {}
+        }
+    }
+}
+
+// The compiler plugin runs the processors that it finds on the compile classpath, so they need their runtime
+// dependencies there, and jars rather than classes directories, because they are found through META-INF/services
+['compileClasspath', 'testCompileClasspath'].each {
+    configurations.named(it) {
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, LibraryElements.JAR))
+        }
+    }
+}
+
+// Gradle derives the compiler from the scala3-library on the classpath, and the compiler plugin only works with the
+// Scala version it was built for, so no dependency may change that version. The zinc configuration holds the
+// incremental compiler of Gradle, which needs Scala 2.13.
+configurations.configureEach {
+    if (name != 'zinc') {
+        resolutionStrategy.eachDependency {
+            if (requested.group == 'org.scala-lang') {
+                useVersion(scalaVersion)
+                because('the Micronaut compiler plugin only works with the Scala version it was built for')
+            }
+        }
+    }
+}
+
+tasks.withType(ScalaCompile).configureEach {
+    // Scala does not use the annotation processor path, which the Micronaut Gradle plugin adds processors to
+    options.annotationProcessorPath = files()
+    // Without this Gradle asks for Java 8 bytecode, which Scala 3.9 rejects
+    scalaCompileOptions.additionalParameters.add('-release:25')
+    // The compiler plugin uses the javax.lang.model API, which the compiler process does not always load by itself
+    scalaCompileOptions.forkOptions.jvmArgs = ['--add-modules=java.compiler']
+}
+
+test {
+    useJUnitPlatform()
+}

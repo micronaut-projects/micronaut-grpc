@@ -74,6 +74,11 @@ include::src/main/docs/guide/snippets/gradle-java-setup.gradle[tags=omit-generat
 include::src/main/docs/guide/snippets/gradle-java-setup.gradle.kts[tags=omit-generated]
 ----
 
+[.lang-scala]
+--
+NOTE: Scala projects use the same configuration. `protoc` generates Java classes, which Gradle compiles before the Scala sources that use them, so https://scalapb.github.io[ScalaPB] is not needed.
+--
+
 ==== Kotlin Projects
 
 Kotlin projects additionally generate coroutine-based stubs with https://github.com/grpc/grpc-kotlin[gRPC Kotlin]. Use the following Gradle configuration:
