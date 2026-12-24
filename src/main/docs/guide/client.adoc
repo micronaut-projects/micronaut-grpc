@@ -191,7 +191,11 @@ If you generate Reactor bindings with `reactive-grpc`, define the generated Reac
 
 snippet::helloworld.ReactiveGreetingEndpointTest[tags="reactive-client", indent=0]
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
 The resulting stub can then be injected into your application or tests and used directly with Reactor operators:
+
+[.lang-typescript]
+The resulting stub can then be injected into your application or tests. The response is awaited, since the operators of Reactor are not available in TypeScript:
 
 snippet::helloworld.ReactiveGreetingEndpointTest[tags="reactive-test"]
 
