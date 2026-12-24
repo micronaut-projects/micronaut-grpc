@@ -16,6 +16,10 @@ public final class InterceptedCalls {
         NAMES.add(name);
     }
 
+    public static void clear() {
+        NAMES.clear();
+    }
+
     public static String names() {
         return String.join(",", NAMES);
     }

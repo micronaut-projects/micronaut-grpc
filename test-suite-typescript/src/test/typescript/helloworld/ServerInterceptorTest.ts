@@ -16,6 +16,7 @@ export class ServerInterceptorTest {
 
     @Test
     testInterceptorsAreRegistered(): void {
+        InterceptedCalls.clear();
         const request = HelloRequest.newBuilder().setName("Fred").build();
         Assertions.assertEquals("Hello Fred", this.blockingStub.sayHello(request).getMessage());
 

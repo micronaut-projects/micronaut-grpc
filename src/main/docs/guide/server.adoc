@@ -10,12 +10,13 @@ snippet::helloworld.GreetingEndpoint[tags="imports,clazz", source="main"]
 <2> You can dependency inject other beans into the implementation. In this case `GreetingService` is dependency injected.
 <3> The `StreamObserver` is used to send a response to the client.
 
+[.lang-java.lang-kotlin.lang-groovy.lang-python]
 If you generate Reactor bindings with `reactive-grpc`, Micronaut can register the generated `BindableService` implementation in exactly the same way. Implement the generated Reactor base class as a singleton bean:
 
-snippet::helloworld.ReactiveGreetingEndpoint[tags="reactive-service", source="main"]
-
 [.lang-typescript]
-NOTE: A TypeScript class cannot implement the Reactor base class, because its methods return a `Mono`. Implement the base class that takes a `StreamObserver` instead, as shown above. Clients that use the Reactor bindings can call it.
+If you generate Reactor bindings with `reactive-grpc`, implement the base class that takes a `StreamObserver`, as shown above: a TypeScript class cannot implement the generated Reactor base class, because its methods return a `Mono`. Clients that use the Reactor bindings can call the service all the same. A service in another language can implement the Reactor base class:
+
+snippet::helloworld.ReactiveGreetingEndpoint[tags="reactive-service", source="main"]
 
 === Running the gRPC Server
 
